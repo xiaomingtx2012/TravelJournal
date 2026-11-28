@@ -1,0 +1,554 @@
+package cn.traveljournal.app.ui.i18n
+
+import androidx.compose.runtime.staticCompositionLocalOf
+
+/** 应用语言。值会存进 SharedPreferences，默认简体中文。 */
+enum class AppLanguage(val code: String) {
+    ZH("zh"),
+    EN("en");
+
+    companion object {
+        fun from(code: String?): AppLanguage = if (code == EN.code) EN else ZH
+    }
+}
+
+/**
+ * 全局语言状态：Compose 侧通过 [LocalStrings] 取文案；
+ * 数据层（WebDAV 报错、备份异常等）用 [tr] 取当前语言的一句话提示。
+ */
+object LangRuntime {
+    @Volatile
+    var current: AppLanguage = AppLanguage.ZH
+
+    val s: Strings
+        get() = stringsFor(current)
+}
+
+/** 按语言取文案表 */
+fun stringsFor(lang: AppLanguage): Strings =
+    if (lang == AppLanguage.EN) EnStrings else ZhStrings
+
+/** 数据层双语助手：zh 为简体中文，en 为英文 */
+fun tr(zh: String, en: String): String = if (LangRuntime.current == AppLanguage.EN) en else zh
+
+/**
+ * 全部界面文案。用接口而不是 XML 资源，是为了切换语言时只需重组、不必重建 Activity，
+ * 也避免 XML 里转义引号和百分号带来的坑。
+ */
+interface Strings {
+    // 通用
+    val back: String
+    val cancel: String
+    val confirm: String
+    val save: String
+    val delete: String
+
+    // 标签栏
+    val tabTrips: String
+    val tabMap: String
+    val tabMe: String
+
+    // 行程列表
+    val listEmptySubtitle: String
+    fun listSummary(count: Int, km: String): String
+    val shareCard: String
+    val shareChooser: String
+    val shareFailed: String
+    val cloudSync: String
+    fun synced(count: Int): String
+    fun syncFailed(msg: String): String
+    val emptyTitle: String
+    val emptyBody: String
+    val addTrip: String
+    val flightWord: String
+    val trainWord: String
+
+    // 新增 / 编辑行程
+    val newTrip: String
+    val editTrip: String
+    val recordJourney: String
+    val editJourney: String
+    val lookupHint: String
+    val trainTag: String
+    val flightTag: String
+    val flightNo: String
+    val trainNo: String
+    val flightNoHint: String
+    val trainNoHint: String
+    val lookupFlight: String
+    val lookupStops: String
+    val notFoundTrain: String
+    val notFound: String
+    fun lookupFailed(msg: String): String
+    fun recognized(from: String, to: String): String
+    val dateLabel: String
+    val fromAirport: String
+    val fromStation: String
+    val toAirport: String
+    val toStation: String
+    val noteLabel: String
+    val noteHint: String
+    val formTip: String
+    fun stopPickerTitle(no: String): String
+    fun stopPickerHint(count: Int): String
+    val boardHere: String
+    val alightHere: String
+    fun arriveAt(time: String): String
+    fun departAt(time: String): String
+    val searchPlacesHint: String
+
+    // 总览
+    val overviewTitle: String
+    fun overviewSubtitle(cities: Int, km: String): String
+    val flights: String
+    val trains: String
+    val citiesLabel: String
+    val distanceLabel: String
+    val mapEmpty: String
+
+    // 我的
+    val meTitle: String
+    val meSubtitle: String
+    val appName: String
+    val mitLicense: String
+    val hasUpdate: String
+    val updates: String
+    val checkingUpdate: String
+    val networkUnavailable: String
+    fun updateReady(current: String, latest: String): String
+    fun upToDate(version: String): String
+    fun notChecked(version: String): String
+    val viewUpdate: String
+    val checkUpdate: String
+    val developerRole: String
+    val repoTitle: String
+    val feedbackTitle: String
+    val feedbackSubtitle: String
+    val webdavBackup: String
+    fun lastBackupAt(time: String): String
+    val davProviders: String
+    val termsTitle: String
+    val termsSubtitle: String
+    val licenseTitle: String
+    val changelogTitle: String
+    val changelogSubtitle: String
+    val copyright: String
+    val language: String
+    val languageSubtitle: String
+    val languageTitle: String
+    val languageZh: String
+    val languageEn: String
+    val newVersionTitle: String
+    val whatsNew: String
+    val downloadUpdate: String
+    val viewRelease: String
+    val remindLater: String
+    val defaultReleaseNotes: String
+
+    // 备份
+    val backupPageTitle: String
+    val davTitle: String
+    val davSubtitle: String
+    val serverSection: String
+    val serverUrl: String
+    val account: String
+    val emailHint: String
+    val password: String
+    val appPasswordHint: String
+    val remoteFolder: String
+    val testConnection: String
+    val needFields: String
+    val connectFailed: String
+    val configSaved: String
+    val saveConfigFirst: String
+    fun backedUp(count: Int, name: String): String
+    val backupFailed: String
+    val readFailed: String
+    fun restoreDone(count: Int): String
+    val restoreFailed: String
+    val dataBackup: String
+    fun lastTime(time: String): String
+    val notBackedUp: String
+    val backupNow: String
+    val restoreFromCloud: String
+    fun latestFile(name: String): String
+    val autoDaily: String
+    val autoDailySubtitle: String
+    val setupGuide: String
+    val setupGuideBody: String
+    val restorePickTitle: String
+    val restoreMergeHint: String
+    val noBackups: String
+
+    // 用户协议
+    val agreementTitle: String
+    val agreementDate: String
+    val agreementIntro: String
+    val agreementFooter: String
+    val agree: String
+    val disagree: String
+    val agreementClauses: List<Pair<String, String>>
+
+    // 分享卡片
+    val shareTitle: String
+    fun shareSummary(count: Int, flights: Int, trains: Int, km: String): String
+    val shareFooter: String
+}
+
+object ZhStrings : Strings {
+    override val back = "返回"
+    override val cancel = "取消"
+    override val confirm = "确定"
+    override val save = "保存"
+    override val delete = "删除"
+
+    override val tabTrips = "我的行程"
+    override val tabMap = "足迹总览"
+    override val tabMe = "我的"
+
+    override val listEmptySubtitle = "记录你的每一次出发"
+    override fun listSummary(count: Int, km: String) = "共 $count 段 · 约 $km 公里"
+    override val shareCard = "分享卡片"
+    override val shareChooser = "分享我的足迹"
+    override val shareFailed = "生成分享卡片失败"
+    override val cloudSync = "云同步"
+    override fun synced(count: Int) = "已同步 $count 条行程"
+    override fun syncFailed(msg: String) = "同步失败：$msg"
+    override val emptyTitle = "还没有行程"
+    override val emptyBody = "点右下角 + 记录第一趟旅程\n输入航班号或车次可自动识别路线"
+    override val addTrip = "添加行程"
+    override val flightWord = "航班"
+    override val trainWord = "车次"
+
+    override val newTrip = "新行程"
+    override val editTrip = "编辑行程"
+    override val recordJourney = "记录一段旅程"
+    override val editJourney = "修改行程"
+    override val lookupHint = "输入航班号/车次可联网自动识别"
+    override val trainTag = "🚄  火车"
+    override val flightTag = "✈️  航班"
+    override val flightNo = "航班号"
+    override val trainNo = "车次"
+    override val flightNoHint = "如 CA1234"
+    override val trainNoHint = "如 G1"
+    override val lookupFlight = "联网查询航线"
+    override val lookupStops = "查询全部经停站"
+    override val notFoundTrain = "未查到该车次"
+    override val notFound = "未查到"
+    override fun lookupFailed(msg: String) = "查询失败：$msg"
+    override fun recognized(from: String, to: String) = "已识别：$from → $to"
+    override val dateLabel = "日期"
+    override val fromAirport = "出发机场"
+    override val fromStation = "出发车站"
+    override val toAirport = "到达机场"
+    override val toStation = "到达车站"
+    override val noteLabel = "备注"
+    override val noteHint = "选填，比如座位、同行人"
+    override val formTip = "小提示：火车可先查经停站，再挑上车站与下车站"
+    override fun stopPickerTitle(no: String) = "$no 经停站"
+    override fun stopPickerHint(count: Int) = "先点上车站，再点下车站 · 共 $count 站"
+    override val boardHere = "上车"
+    override val alightHere = "下车"
+    override fun arriveAt(time: String) = "到 $time"
+    override fun departAt(time: String) = "发 $time"
+    override val searchPlacesHint = "输入关键词联网搜索"
+
+    override val overviewTitle = "足迹总览"
+    override fun overviewSubtitle(cities: Int, km: String) = "$cities 座城市 · $km 公里轨迹"
+    override val flights = "航班"
+    override val trains = "火车"
+    override val citiesLabel = "城市"
+    override val distanceLabel = "里程"
+    override val mapEmpty = "还没有行程轨迹\n记录后这里会画出你的足迹"
+
+    override val meTitle = "我的"
+    override val meSubtitle = "关于这个应用与它的作者"
+    override val appName = "行程足迹"
+    override val mitLicense = "MIT 开源许可"
+    override val hasUpdate = "有新版本"
+    override val updates = "版本更新"
+    override val checkingUpdate = "正在向 GitHub 查询…"
+    override val networkUnavailable = "网络不可用，请稍后重试"
+    override fun updateReady(current: String, latest: String) = "v$current → v$latest 可用"
+    override fun upToDate(version: String) = "v$version · 已是最新版本"
+    override fun notChecked(version: String) = "v$version · 尚未检查"
+    override val viewUpdate = "查看更新"
+    override val checkUpdate = "检查更新"
+    override val developerRole = "独立开发者 · Android / Kotlin"
+    override val repoTitle = "GitHub 仓库"
+    override val feedbackTitle = "问题反馈"
+    override val feedbackSubtitle = "提交 Issue 告诉我哪里不好用"
+    override val webdavBackup = "WebDAV 备份"
+    override fun lastBackupAt(time: String) = "上次备份 $time"
+    override val davProviders = "坚果云 / Nextcloud / 群晖"
+    override val termsTitle = "用户协议与隐私政策"
+    override val termsSubtitle = "首次使用需同意"
+    override val licenseTitle = "开源许可"
+    override val changelogTitle = "版本更新日志"
+    override val changelogSubtitle = "查看历史版本"
+    override val copyright = "© 2026 行程足迹 · 用 Kotlin 与 Jetpack Compose 写成"
+    override val language = "语言"
+    override val languageSubtitle = "简体中文"
+    override val languageTitle = "选择语言"
+    override val languageZh = "简体中文"
+    override val languageEn = "English"
+    override val newVersionTitle = "发现新版本"
+    override val whatsNew = "更新内容"
+    override val downloadUpdate = "下载更新"
+    override val viewRelease = "查看详情"
+    override val remindLater = "稍后再说"
+    override val defaultReleaseNotes = "# 本次更新\n· 修复已知问题\n· 优化使用体验"
+
+    override val backupPageTitle = "备份与同步"
+    override val davTitle = "WebDAV 备份"
+    override val davSubtitle = "坚果云 · Nextcloud · 群晖 都能用"
+    override val serverSection = "服务器"
+    override val serverUrl = "服务器地址"
+    override val account = "账号"
+    override val emailHint = "邮箱地址"
+    override val password = "密码"
+    override val appPasswordHint = "应用密码（非登录密码）"
+    override val remoteFolder = "远程目录"
+    override val testConnection = "测试连接"
+    override val needFields = "请先填写服务器、账号和密码"
+    override val connectFailed = "连接失败"
+    override val configSaved = "配置已保存"
+    override val saveConfigFirst = "请先填写并保存 WebDAV 配置"
+    override fun backedUp(count: Int, name: String) = "已备份 $count 条行程（$name）"
+    override val backupFailed = "备份失败"
+    override val readFailed = "读取失败"
+    override fun restoreDone(count: Int) = "恢复完成，当前共 $count 条行程"
+    override val restoreFailed = "恢复失败"
+    override val dataBackup = "数据备份"
+    override fun lastTime(time: String) = "上次 $time"
+    override val notBackedUp = "尚未备份"
+    override val backupNow = "立即备份到云端"
+    override val restoreFromCloud = "从云端恢复"
+    override fun latestFile(name: String) = "最近一次：$name"
+    override val autoDaily = "每天自动备份"
+    override val autoDailySubtitle = "每次打开应用检查，超过 24 小时自动上传一份"
+    override val setupGuide = "怎么填"
+    override val setupGuideBody =
+        "坚果云：服务器填 https://dav.jianguoyun.com/dav/ ，账号是登录邮箱。" +
+            "密码要到「账户信息 → 安全选项 → 添加应用」生成第三方应用密码，用登录密码会返回 401。\n\n" +
+            "Nextcloud：通常是 https://你的域名/remote.php/dav/files/用户名/ 。\n\n" +
+            "群晖：套件中心装 WebDAV Server，地址形如 http://你的IP:5005/ 。\n\n" +
+            "备份为明文 JSON，含全部行程。目录不存在会自动创建；每份文件带时间戳，可回退到任一历史版本。"
+    override val restorePickTitle = "选择要恢复的备份"
+    override val restoreMergeHint = "恢复会与本地行程合并，不会删除本机已有记录"
+    override val noBackups = "云端还没有备份文件，先点「立即备份到云端」"
+
+    override val agreementTitle = "用户协议与隐私政策"
+    override val agreementDate = "更新日期 2026 年 11 月 28 日 · 版本 1.0"
+    override val agreementIntro =
+        "欢迎使用「行程足迹」。开始记录你的旅程前，请阅读以下条款。它们用尽量直白的语言写成，说明我们如何对待你的数据。"
+    override val agreementFooter = "点击下方「同意并继续」即表示你已阅读并接受上述全部条款。"
+    override val agree = "同意并继续"
+    override val disagree = "不同意"
+    override val agreementClauses = listOf(
+        "一、服务说明" to "行程足迹是一款本地优先的个人行程记录工具，帮助你整理自己乘坐过的航班与列车。本应用由个人开发者免费提供，不设账号体系、不含广告、不做商业运营。",
+        "二、数据存储与同步" to
+            "• 你的行程数据默认仅保存在本机数据库中，卸载应用即随之删除。\n" +
+            "• 当你主动点击「云端同步」时，行程数据会加密传输至开发者提供的同步服务。服务端仅以应用自动生成的随机设备标识区分数据归属，不收集姓名、手机号、账号密码、通讯录、精确位置等任何个人身份信息。\n" +
+            "• 若你不希望数据离开本机，请不要使用同步功能，其余功能均可正常离线使用。",
+        "三、权限用途" to
+            "• 网络访问：查询航班与车次、加载地图底图、检查版本更新。\n" +
+            "• 网络状态：识别离线场景并给出提示。\n" +
+            "• 存储读写：仅在你主动保存或分享足迹卡片时写入图片文件。\n" +
+            "应用不申请定位、通讯录、短信、相机、麦克风等权限。",
+        "四、第三方服务" to
+            "• 地图底图来自 OpenStreetMap（ODbL 协议），由 osmdroid 渲染。\n" +
+            "• 车次与经停站数据来自中国铁路 12306 公开查询接口；航班航线来自 adsbdb 公共航空数据库；车站坐标由 OpenStreetMap Nominatim 提供。\n" +
+            "• 版本更新检查通过 GitHub Releases 接口完成，请求中不含任何个人信息。\n" +
+            "上述第三方服务的数据准确性由其提供方负责。",
+        "五、信息准确性" to "航班号、车次与经停信息会随航季与铁路调图变化，查询结果仅供参考，不构成乘车或乘机依据。出行请以承运方官方发布的信息为准。",
+        "六、责任限制" to "本应用为免费工具，按「现状」提供，不附带任何明示或默示担保。因使用或无法使用本应用而产生的间接损失，开发者不承担责任。",
+        "七、协议更新" to "协议内容修订时版本号会递增，应用将重新请求你确认。若你继续使用，即视为接受更新后的条款。",
+        "八、联系我们" to "有任何疑问或数据删除请求，可通过 GitHub 仓库提交 Issue：\ngithub.com/xiaomingtx2012/TravelJournal"
+    )
+
+    override val shareTitle = "我的行程足迹"
+    override fun shareSummary(count: Int, flights: Int, trains: Int, km: String) =
+        "$count 段行程 · $flights 次飞行 · $trains 次火车 · $km 公里"
+    override val shareFooter = "来自「行程足迹」App"
+}
+
+object EnStrings : Strings {
+    override val back = "Back"
+    override val cancel = "Cancel"
+    override val confirm = "Done"
+    override val save = "Save"
+    override val delete = "Delete"
+
+    override val tabTrips = "Trips"
+    override val tabMap = "Map"
+    override val tabMe = "Me"
+
+    override val listEmptySubtitle = "Where every journey begins"
+    override fun listSummary(count: Int, km: String) = "$count trips · about $km km"
+    override val shareCard = "Share card"
+    override val shareChooser = "Share my footprints"
+    override val shareFailed = "Couldn't create the share card"
+    override val cloudSync = "Cloud sync"
+    override fun synced(count: Int) = "Synced $count trips"
+    override fun syncFailed(msg: String) = "Sync failed: $msg"
+    override val emptyTitle = "No trips yet"
+    override val emptyBody = "Tap + at the bottom right to log your first trip.\nEnter a flight or train number to fill in the route."
+    override val addTrip = "Add trip"
+    override val flightWord = "Flight"
+    override val trainWord = "Train"
+
+    override val newTrip = "New trip"
+    override val editTrip = "Edit trip"
+    override val recordJourney = "Log a journey"
+    override val editJourney = "Edit this journey"
+    override val lookupHint = "Enter a flight or train number to fill it in automatically"
+    override val trainTag = "🚄  Train"
+    override val flightTag = "✈️  Flight"
+    override val flightNo = "Flight number"
+    override val trainNo = "Train number"
+    override val flightNoHint = "e.g. CA1234"
+    override val trainNoHint = "e.g. G1"
+    override val lookupFlight = "Look up the route"
+    override val lookupStops = "Show all stops"
+    override val notFoundTrain = "No train found for that number"
+    override val notFound = "Not found"
+    override fun lookupFailed(msg: String) = "Lookup failed: $msg"
+    override fun recognized(from: String, to: String) = "Found: $from → $to"
+    override val dateLabel = "Date"
+    override val fromAirport = "Departure airport"
+    override val fromStation = "Departure station"
+    override val toAirport = "Arrival airport"
+    override val toStation = "Arrival station"
+    override val noteLabel = "Note"
+    override val noteHint = "Optional, e.g. seat or travel companions"
+    override val formTip = "Tip: for trains, load the stops first, then pick where you boarded and alighted."
+    override fun stopPickerTitle(no: String) = "$no stops"
+    override fun stopPickerHint(count: Int) = "Tap the boarding stop, then the alighting stop · $count stops"
+    override val boardHere = "Board"
+    override val alightHere = "Alight"
+    override fun arriveAt(time: String) = "arr. $time"
+    override fun departAt(time: String) = "dep. $time"
+    override val searchPlacesHint = "Search online"
+
+    override val overviewTitle = "Footprint map"
+    override fun overviewSubtitle(cities: Int, km: String) = "$cities cities · $km km travelled"
+    override val flights = "Flights"
+    override val trains = "Trains"
+    override val citiesLabel = "Cities"
+    override val distanceLabel = "Distance"
+    override val mapEmpty = "No routes yet.\nYour footprints will appear here once you log a trip."
+
+    override val meTitle = "Me"
+    override val meSubtitle = "About this app and its author"
+    override val appName = "Travel Journal"
+    override val mitLicense = "MIT licensed"
+    override val hasUpdate = "Update"
+    override val updates = "Updates"
+    override val checkingUpdate = "Asking GitHub…"
+    override val networkUnavailable = "Network unavailable. Please try again later."
+    override fun updateReady(current: String, latest: String) = "v$current → v$latest available"
+    override fun upToDate(version: String) = "v$version · up to date"
+    override fun notChecked(version: String) = "v$version · not checked"
+    override val viewUpdate = "View update"
+    override val checkUpdate = "Check for updates"
+    override val developerRole = "Indie developer · Android / Kotlin"
+    override val repoTitle = "GitHub repository"
+    override val feedbackTitle = "Feedback"
+    override val feedbackSubtitle = "Open an issue and tell me what isn't working"
+    override val webdavBackup = "WebDAV backup"
+    override fun lastBackupAt(time: String) = "Last backup $time"
+    override val davProviders = "Jianguoyun / Nextcloud / Synology"
+    override val termsTitle = "Terms & privacy policy"
+    override val termsSubtitle = "Required on first launch"
+    override val licenseTitle = "Open-source license"
+    override val changelogTitle = "Release notes"
+    override val changelogSubtitle = "Browse past releases"
+    override val copyright = "© 2026 Travel Journal · Built with Kotlin & Jetpack Compose"
+    override val language = "Language"
+    override val languageSubtitle = "English"
+    override val languageTitle = "Choose language"
+    override val languageZh = "简体中文"
+    override val languageEn = "English"
+    override val newVersionTitle = "Update available"
+    override val whatsNew = "What's new"
+    override val downloadUpdate = "Download update"
+    override val viewRelease = "View release"
+    override val remindLater = "Later"
+    override val defaultReleaseNotes = "# What's new\n· Bug fixes\n· Performance improvements"
+
+    override val backupPageTitle = "Backup & sync"
+    override val davTitle = "WebDAV backup"
+    override val davSubtitle = "Works with Jianguoyun, Nextcloud and Synology"
+    override val serverSection = "Server"
+    override val serverUrl = "Server URL"
+    override val account = "Account"
+    override val emailHint = "Email address"
+    override val password = "Password"
+    override val appPasswordHint = "App password (not your login password)"
+    override val remoteFolder = "Remote folder"
+    override val testConnection = "Test connection"
+    override val needFields = "Fill in the server, account and password first"
+    override val connectFailed = "Connection failed"
+    override val configSaved = "Settings saved"
+    override val saveConfigFirst = "Fill in and save your WebDAV settings first"
+    override fun backedUp(count: Int, name: String) = "Backed up $count trips ($name)"
+    override val backupFailed = "Backup failed"
+    override val readFailed = "Couldn't read the folder"
+    override fun restoreDone(count: Int) = "Restore complete, $count trips in total"
+    override val restoreFailed = "Restore failed"
+    override val dataBackup = "Data backup"
+    override fun lastTime(time: String) = "Last $time"
+    override val notBackedUp = "No backup yet"
+    override val backupNow = "Back up to cloud now"
+    override val restoreFromCloud = "Restore from cloud"
+    override fun latestFile(name: String) = "Latest: $name"
+    override val autoDaily = "Daily automatic backup"
+    override val autoDailySubtitle = "Checked at launch; uploads one copy every 24 hours"
+    override val setupGuide = "How to fill this in"
+    override val setupGuideBody =
+        "Jianguoyun: server https://dav.jianguoyun.com/dav/ , account is your login email. " +
+            "Generate a third-party app password under Account → Security → Add application; your login password returns 401.\n\n" +
+            "Nextcloud: usually https://your-domain/remote.php/dav/files/username/ .\n\n" +
+            "Synology: install WebDAV Server from Package Center; the address looks like http://your-ip:5005/ .\n\n" +
+            "Backups are plain JSON containing every trip. Missing folders are created automatically, and each file carries a timestamp so you can roll back to any earlier version."
+    override val restorePickTitle = "Choose a backup to restore"
+    override val restoreMergeHint = "Restoring merges with your local trips; nothing on this device is deleted"
+    override val noBackups = "No backups in the cloud yet. Tap \"Back up to cloud now\" first."
+
+    override val agreementTitle = "Terms & Privacy Policy"
+    override val agreementDate = "Updated 28 November 2026 · Version 1.0"
+    override val agreementIntro =
+        "Welcome to Travel Journal. Before you start recording your journeys, please read the terms below. They are written in plain language and explain how we treat your data."
+    override val agreementFooter = "Tapping \"Agree and continue\" below confirms that you have read and accept all of the terms above."
+    override val agree = "Agree and continue"
+    override val disagree = "Disagree"
+    override val agreementClauses = listOf(
+        "1. The service" to "Travel Journal is a local-first personal travel log that helps you keep track of the flights and trains you have taken. It is provided free of charge by an individual developer: there are no user accounts, no advertising and no commercial operation.",
+        "2. Data storage and sync" to
+            "• Your trips are stored only in the database on this device by default, and are removed when you uninstall the app.\n" +
+            "• When you tap \"Cloud sync\", your trips are transmitted over an encrypted connection to the sync service provided by the developer. The server distinguishes data ownership only by a random device identifier generated by the app; it does not collect names, phone numbers, credentials, contacts, precise location or any other personally identifying information.\n" +
+            "• If you prefer your data to stay on this device, simply don't use sync — everything else works fully offline.",
+        "3. Permissions" to
+            "• Network access: looking up flights and trains, loading map tiles, checking for updates.\n" +
+            "• Network state: detecting offline situations and telling you about them.\n" +
+            "• Storage: writing an image file only when you save or share a footprint card.\n" +
+            "The app does not request location, contacts, SMS, camera or microphone permissions.",
+        "4. Third-party services" to
+            "• Map tiles come from OpenStreetMap (ODbL licence) and are rendered by osmdroid.\n" +
+            "• Train and stop data come from the public China Railway 12306 query endpoints; flight routes come from the public adsbdb aviation database; station coordinates are provided by OpenStreetMap Nominatim.\n" +
+            "• Update checks use the GitHub Releases API and contain no personal information.\n" +
+            "Accuracy of the data from these third parties is the responsibility of their providers.",
+        "5. Accuracy of information" to "Flight numbers, train numbers and stop lists change with airline seasons and railway timetables. Lookup results are for reference only and must not be used as a basis for boarding. Always rely on information published by the carrier.",
+        "6. Limitation of liability" to "This app is a free tool provided \"as is\", without any express or implied warranty. The developer is not liable for indirect losses arising from the use of, or inability to use, the app.",
+        "7. Changes to these terms" to "When these terms are revised the version number increases and the app will ask you to confirm again. Continued use means you accept the updated terms.",
+        "8. Contact" to "For questions or data-deletion requests, open an issue on the GitHub repository:\ngithub.com/xiaomingtx2012/TravelJournal"
+    )
+
+    override val shareTitle = "My travel footprints"
+    override fun shareSummary(count: Int, flights: Int, trains: Int, km: String) =
+        "$count trips · $flights flights · $trains trains · $km km"
+    override val shareFooter = "From the Travel Journal app"
+}
+
+val LocalStrings = staticCompositionLocalOf<Strings> { ZhStrings }

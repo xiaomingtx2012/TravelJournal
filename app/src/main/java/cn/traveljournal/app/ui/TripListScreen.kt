@@ -35,6 +35,7 @@ import cn.traveljournal.app.data.distanceKm
 import cn.traveljournal.app.data.local.TripEntity
 import cn.traveljournal.app.ui.glass.*
 import cn.traveljournal.app.ui.glass.SquircleShape
+import cn.traveljournal.app.ui.i18n.LocalStrings
 import kotlinx.coroutines.launch
 
 @Composable
@@ -45,6 +46,7 @@ fun TripListScreen(
     val trips by repo.trips.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
+    val s = LocalStrings.current
     var syncing by remember { mutableStateOf(false) }
     val totalKm = trips.sumOf { distanceKm(it.fromLat, it.fromLng, it.toLat, it.toLng) }
 
@@ -56,34 +58,34 @@ fun TripListScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LiquidTitle(
-                    "我的行程",
-                    if (trips.isEmpty()) "记录你的每一次出发"
-                    else "共 ${trips.size} 段 · 约 ${"%.0f".format(totalKm)} 公里"
+                    s.tabTrips,
+                    if (trips.isEmpty()) s.listEmptySubtitle
+                    else s.listSummary(trips.size, "%.0f".format(totalKm))
                 )
                 Spacer(Modifier.weight(1f))
-                GlassIconButton(Icons.Default.Share, "分享卡片") {
+                GlassIconButton(Icons.Default.Share, s.shareCard) {
                     scope.launch {
                         try {
-                            val file = ShareCard.create(ctx, trips)
+                            val file = ShareCard.create(ctx, trips, s)
                             val uri = FileProvider.getUriForFile(ctx, "cn.traveljournal.app.fileprovider", file)
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "image/png"
                                 putExtra(Intent.EXTRA_STREAM, uri)
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            ctx.startActivity(Intent.createChooser(intent, "分享我的足迹"))
+                            ctx.startActivity(Intent.createChooser(intent, s.shareChooser))
                         } catch (e: Exception) {
-                            Toast.makeText(ctx, "生成分享卡片失败", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(ctx, s.shareFailed, Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
                 Spacer(Modifier.width(10.dp))
-                GlassIconButton(Icons.Default.Refresh, "云同步", enabled = !syncing) {
+                GlassIconButton(Icons.Default.Refresh, s.cloudSync, enabled = !syncing) {
                     scope.launch {
                         syncing = true
                         repo.sync()
-                            .onSuccess { Toast.makeText(ctx, "已同步 $it 条行程", Toast.LENGTH_SHORT).show() }
-                            .onFailure { Toast.makeText(ctx, "同步失败：${it.message}", Toast.LENGTH_SHORT).show() }
+                            .onSuccess { Toast.makeText(ctx, s.synced(it), Toast.LENGTH_SHORT).show() }
+                            .onFailure { Toast.makeText(ctx, s.syncFailed(it.message.orEmpty()), Toast.LENGTH_SHORT).show() }
                         syncing = false
                     }
                 }
@@ -102,12 +104,12 @@ fun TripListScreen(
                                 contentAlignment = Alignment.Center
                             ) { Icon(Icons.Default.Send, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
                             Spacer(Modifier.height(16.dp))
-                            Text("还没有行程", fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                            Text(s.emptyTitle, fontSize = 19.sp, fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.3).sp)
                             Spacer(Modifier.height(6.dp))
-                            Text("点右下角 + 记录第一趟旅程\n输入航班号或车次可自动识别路线",
+                            Text(s.emptyBody,
                                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.55f),
-                                lineHeight = 20.sp)
+                                lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 }
@@ -151,13 +153,14 @@ fun TripListScreen(
                 .clickable(interactionSource = interaction, indication = null) { onAdd() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.Add, "添加行程", tint = Color.White, modifier = Modifier.size(27.dp))
+            Icon(Icons.Default.Add, s.addTrip, tint = Color.White, modifier = Modifier.size(27.dp))
         }
     }
 }
 
 @Composable
 fun TripGlassCard(t: TripEntity, onClick: () -> Unit, onDelete: () -> Unit) {
+    val s = LocalStrings.current
     val km = distanceKm(t.fromLat, t.fromLng, t.toLat, t.toLng)
     val isFlight = t.type == "flight"
     val accent = if (isFlight) IOSBlue else IOSGreen
@@ -189,7 +192,7 @@ fun TripGlassCard(t: TripEntity, onClick: () -> Unit, onDelete: () -> Unit) {
                 Text(
                     listOf(
                         t.date,
-                        t.number.ifBlank { if (isFlight) "航班" else "车次" },
+                        t.number.ifBlank { if (isFlight) s.flightWord else s.trainWord },
                         "${"%.0f".format(km)} km"
                     ).joinToString("  ·  "),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f)
@@ -205,7 +208,7 @@ fun TripGlassCard(t: TripEntity, onClick: () -> Unit, onDelete: () -> Unit) {
                 Modifier.size(32.dp).clip(CircleShape).clickable { onDelete() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Delete, "删除", tint = MaterialTheme.colorScheme.onSurface.copy(0.35f),
+                Icon(Icons.Default.Delete, s.delete, tint = MaterialTheme.colorScheme.onSurface.copy(0.35f),
                     modifier = Modifier.size(17.dp))
             }
         }

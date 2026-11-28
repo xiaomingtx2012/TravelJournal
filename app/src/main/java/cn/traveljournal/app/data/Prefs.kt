@@ -16,6 +16,7 @@ object Prefs {
     private const val KEY_LAST_CHECK = "last_update_check"
     private const val KEY_CACHED_TAG = "cached_latest_tag"
     private const val KEY_CACHED_URL = "cached_release_url"
+    private const val KEY_LANGUAGE = "app_language"
 
     private fun sp(ctx: Context) = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -43,5 +44,12 @@ object Prefs {
             .putString(KEY_CACHED_TAG, tag)
             .putString(KEY_CACHED_URL, url)
             .apply()
+    }
+
+    /** 界面语言：zh / en，默认简体中文 */
+    fun language(ctx: Context): String = sp(ctx).getString(KEY_LANGUAGE, "zh") ?: "zh"
+
+    fun setLanguage(ctx: Context, code: String) {
+        sp(ctx).edit().putString(KEY_LANGUAGE, code).apply()
     }
 }

@@ -1,6 +1,7 @@
 package cn.traveljournal.app.data
 
 import cn.traveljournal.app.data.local.TripEntity
+import cn.traveljournal.app.ui.i18n.tr
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import java.text.SimpleDateFormat
@@ -43,9 +44,9 @@ object BackupService {
     suspend fun restore(repo: TripRepository, cfg: WebDavConfig, name: String): Result<Int> {
         val text = WebDavClient.download(cfg, name).getOrElse { return Result.failure(it) }
         val parsed = runCatching { gson.fromJson(text, BackupFile::class.java) }.getOrNull()
-            ?: return Result.failure(IllegalStateException("备份文件格式不正确"))
+            ?: return Result.failure(IllegalStateException(tr("备份文件格式不正确", "The backup file is not valid JSON")))
         if (parsed.trips.isNullOrEmpty()) {
-            return Result.failure(IllegalStateException("备份中没有行程记录"))
+            return Result.failure(IllegalStateException(tr("备份中没有行程记录", "The backup contains no trips")))
         }
         return runCatching { repo.mergeIncoming(parsed.trips.orEmpty()) }
     }

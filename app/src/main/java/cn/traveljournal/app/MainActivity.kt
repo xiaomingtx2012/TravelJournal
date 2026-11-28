@@ -36,8 +36,13 @@ import cn.traveljournal.app.data.WebDavStore
 import cn.traveljournal.app.ui.*
 import cn.traveljournal.app.ui.glass.AuroraBackground
 import cn.traveljournal.app.ui.glass.liquidGlass
+import cn.traveljournal.app.ui.i18n.AppLanguage
+import cn.traveljournal.app.ui.i18n.LangRuntime
+import cn.traveljournal.app.ui.i18n.LocalStrings
+import cn.traveljournal.app.ui.i18n.stringsFor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.CompositionLocalProvider
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,24 +50,36 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val repo = TripRepository(applicationContext)
         setContent {
-            AppTheme {
-                var agreed by remember { mutableStateOf(Prefs.isAgreed(this)) }
-                val ctx = this
+            val ctx = this
+            var lang by remember { mutableStateOf(AppLanguage.from(Prefs.language(ctx))) }
+            // 语言变化时同步给数据层（WebDAV 报错等非 Compose 代码）并落盘
+            SideEffect {
+                LangRuntime.current = lang
+                Prefs.setLanguage(ctx, lang.code)
+            }
+            CompositionLocalProvider(LocalStrings provides stringsFor(lang)) {
+                AppTheme {
+                    var agreed by remember { mutableStateOf(Prefs.isAgreed(ctx)) }
 
-                Box(Modifier.fillMaxSize()) {
-                    AuroraBackground()
+                    Box(Modifier.fillMaxSize()) {
+                        AuroraBackground()
 
-                    if (!agreed) {
-                        // 首次启动：必须先同意用户协议，此时不发起任何联网请求
-                        AgreementScreen(
-                            onAgree = {
-                                Prefs.setAgreed(ctx)
-                                agreed = true
-                            },
-                            onReject = { finish() }
-                        )
-                    } else {
-                        MainShell(repo = repo)
+                        if (!agreed) {
+                            // 首次启动：必须先同意用户协议，此时不发起任何联网请求
+                            AgreementScreen(
+                                onAgree = {
+                                    Prefs.setAgreed(ctx)
+                                    agreed = true
+                                },
+                                onReject = { finish() }
+                            )
+                        } else {
+                            MainShell(
+                                repo = repo,
+                                language = lang,
+                                onLanguageChange = { lang = it }
+                            )
+                        }
                     }
                 }
             }
@@ -72,7 +89,11 @@ class MainActivity : ComponentActivity() {
 
 /** 主界面：行程 / 总览 / 我的 三个标签 + 悬浮玻璃标签栏 */
 @Composable
-private fun MainShell(repo: TripRepository) {
+private fun MainShell(
+    repo: TripRepository,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit
+) {
     var tab by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<String?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -125,7 +146,9 @@ private fun MainShell(repo: TripRepository) {
             1 -> OverviewScreen(repo = repo)
             else -> AboutScreen(
                 onOpenAgreement = { showAgreement = true },
-                onOpenBackup = { showBackup = true }
+                onOpenBackup = { showBackup = true },
+                language = language,
+                onLanguageChange = onLanguageChange
             )
         }
         GlassTabBar(
@@ -142,10 +165,11 @@ private fun MainShell(repo: TripRepository) {
 /** 悬浮液态玻璃标签栏，指示器胶囊平滑滑动 */
 @Composable
 fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     val tabs = listOf(
-        Triple("我的行程", Icons.Default.List, 0),
-        Triple("足迹总览", Icons.Default.Place, 1),
-        Triple("我的", Icons.Default.Person, 2)
+        Triple(s.tabTrips, Icons.Default.List, 0),
+        Triple(s.tabMap, Icons.Default.Place, 1),
+        Triple(s.tabMe, Icons.Default.Person, 2)
     )
     BoxWithConstraints(
         modifier

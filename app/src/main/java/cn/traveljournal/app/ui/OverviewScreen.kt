@@ -26,6 +26,7 @@ import cn.traveljournal.app.ui.glass.GlassCard
 import cn.traveljournal.app.ui.glass.LiquidTitle
 import cn.traveljournal.app.ui.glass.SquircleShape
 import cn.traveljournal.app.ui.glass.liquidGlass
+import cn.traveljournal.app.ui.i18n.LocalStrings
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -36,6 +37,7 @@ import org.osmdroid.views.overlay.Polyline
 
 @Composable
 fun OverviewScreen(repo: TripRepository) {
+    val s = LocalStrings.current
     val trips by repo.trips.collectAsState(initial = emptyList())
     val flights = trips.count { it.type == "flight" }
     val trains = trips.count { it.type == "train" }
@@ -48,7 +50,7 @@ fun OverviewScreen(repo: TripRepository) {
             Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
-            LiquidTitle("足迹总览", "$cities 座城市 · ${"%.0f".format(totalKm)} 公里轨迹")
+            LiquidTitle(s.overviewTitle, s.overviewSubtitle(cities, "%.0f".format(totalKm)))
             Spacer(Modifier.weight(1f))
         }
 
@@ -57,10 +59,10 @@ fun OverviewScreen(repo: TripRepository) {
             Modifier.fillMaxWidth().padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            StatChip("✈️", "航班", "$flights", Modifier.weight(1f))
-            StatChip("🚄", "火车", "$trains", Modifier.weight(1f))
-            StatChip("📍", "城市", "$cities", Modifier.weight(1f))
-            StatChip("🛣️", "里程", "${"%.0f".format(totalKm)}", Modifier.weight(1f))
+            StatChip("✈️", s.flights, "$flights", Modifier.weight(1f))
+            StatChip("🚄", s.trains, "$trains", Modifier.weight(1f))
+            StatChip("📍", s.citiesLabel, "$cities", Modifier.weight(1f))
+            StatChip("🛣️", s.distanceLabel, "%.0f".format(totalKm), Modifier.weight(1f))
         }
 
         // 地图玻璃容器
@@ -85,7 +87,7 @@ fun OverviewScreen(repo: TripRepository) {
                             .liquidGlass(SquircleShape(22.dp), elevation = 12.dp)
                             .padding(horizontal = 18.dp, vertical = 14.dp)
                     ) {
-                        Text("还没有行程轨迹\n记录后这里会画出你的足迹",
+                        Text(s.mapEmpty,
                             fontSize = 13.sp, lineHeight = 19.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(0.7f))
                     }

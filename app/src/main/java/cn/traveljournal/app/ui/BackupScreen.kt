@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import cn.traveljournal.app.data.*
 import cn.traveljournal.app.ui.glass.*
+import cn.traveljournal.app.ui.i18n.LocalStrings
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,6 +45,7 @@ import java.util.Locale
 fun BackupScreen(repo: TripRepository, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val s = LocalStrings.current
 
     var cfg by remember { mutableStateOf(WebDavStore.load(ctx)) }
     var testing by remember { mutableStateOf(false) }
@@ -79,7 +81,7 @@ fun BackupScreen(repo: TripRepository, onBack: () -> Unit) {
         lastName = lastName,
         onTest = {
             if (!cfg.isReady) {
-                testResult = false to "请先填写服务器、账号和密码"
+                testResult = false to s.needFields
             } else {
                 testing = true
                 testResult = null
@@ -87,17 +89,17 @@ fun BackupScreen(repo: TripRepository, onBack: () -> Unit) {
                     persist()
                     val r = WebDavClient.test(cfg)
                     testing = false
-                    testResult = r.fold({ true to it }, { false to (it.message ?: "连接失败") })
+                    testResult = r.fold({ true to it }, { false to (it.message ?: s.connectFailed) })
                 }
             }
         },
         onSave = {
             persist()
-            actionResult = true to "配置已保存"
+            actionResult = true to s.configSaved
         },
         onBackup = {
             if (!cfg.isReady) {
-                actionResult = false to "请先填写并保存 WebDAV 配置"
+                actionResult = false to s.saveConfigFirst
             } else {
                 persist()
                 working = true
@@ -111,16 +113,16 @@ fun BackupScreen(repo: TripRepository, onBack: () -> Unit) {
                             WebDavStore.noteBackup(ctx, now, name)
                             lastAt = now
                             lastName = name
-                            actionResult = true to "已备份 $count 条行程（$name）"
+                            actionResult = true to s.backedUp(count, name)
                         },
-                        { actionResult = false to (it.message ?: "备份失败") }
+                        { actionResult = false to (it.message ?: s.backupFailed) }
                     )
                 }
             }
         },
         onRestore = {
             if (!cfg.isReady) {
-                actionResult = false to "请先填写并保存 WebDAV 配置"
+                actionResult = false to s.saveConfigFirst
             } else {
                 persist()
                 showPicker = true
@@ -130,7 +132,7 @@ fun BackupScreen(repo: TripRepository, onBack: () -> Unit) {
                 scope.launch {
                     val r = WebDavClient.list(cfg)
                     loadingList = false
-                    r.fold({ remoteList = it }, { listError = it.message ?: "读取失败" })
+                    r.fold({ remoteList = it }, { listError = it.message ?: s.readFailed })
                 }
             }
         }
@@ -150,8 +152,8 @@ fun BackupScreen(repo: TripRepository, onBack: () -> Unit) {
                     val r = BackupService.restore(repo, cfg, file.name)
                     working = false
                     r.fold(
-                        { count -> actionResult = true to "恢复完成，当前共 $count 条行程" },
-                        { actionResult = false to (it.message ?: "恢复失败") }
+                        { count -> actionResult = true to s.restoreDone(count) },
+                        { actionResult = false to (it.message ?: s.restoreFailed) }
                     )
                 }
             }
@@ -180,6 +182,7 @@ internal fun BackupScreenUi(
 ) {
     val textColor = MaterialTheme.colorScheme.onSurface
     val primary = MaterialTheme.colorScheme.primary
+    val s = LocalStrings.current
 
     Column(
         Modifier
@@ -190,43 +193,43 @@ internal fun BackupScreenUi(
     ) {
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassIconButton(Icons.Default.ArrowBack, "返回", onClick = onBack)
+            GlassIconButton(Icons.Default.ArrowBack, s.back, onClick = onBack)
             Spacer(Modifier.width(12.dp))
-            Text("备份与同步", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+            Text(s.backupPageTitle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = textColor)
         }
 
         Spacer(Modifier.height(16.dp))
-        LiquidTitle("WebDAV 备份", "坚果云 · Nextcloud · 群晖 都能用")
+        LiquidTitle(s.davTitle, s.davSubtitle)
         Spacer(Modifier.height(16.dp))
 
         /* ---------- 连接配置 ---------- */
         GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("服务器", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                Text(s.serverSection, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textColor)
                 DavField(
-                    "服务器地址", cfg.server, { onCfgChange(cfg.copy(server = it)) },
+                    s.serverUrl, cfg.server, { onCfgChange(cfg.copy(server = it)) },
                     "https://dav.jianguoyun.com/dav/", KeyboardType.Uri
                 )
-                DavField("账号", cfg.user, { onCfgChange(cfg.copy(user = it)) }, "邮箱地址", KeyboardType.Email)
+                DavField(s.account, cfg.user, { onCfgChange(cfg.copy(user = it)) }, s.emailHint, KeyboardType.Email)
                 DavField(
-                    "密码", cfg.password, { onCfgChange(cfg.copy(password = it)) },
-                    "应用密码（非登录密码）", KeyboardType.Password, isPassword = true
+                    s.password, cfg.password, { onCfgChange(cfg.copy(password = it)) },
+                    s.appPasswordHint, KeyboardType.Password, isPassword = true
                 )
                 DavField(
-                    "远程目录", cfg.folder, { onCfgChange(cfg.copy(folder = it)) },
+                    s.remoteFolder, cfg.folder, { onCfgChange(cfg.copy(folder = it)) },
                     "TravelJournal", KeyboardType.Text
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GlassButton(
-                        text = "测试连接",
+                        text = s.testConnection,
                         onClick = onTest,
                         modifier = Modifier.weight(1f),
                         loading = testing,
                         enabled = !testing && !working
                     )
                     GlassButton(
-                        text = "保存",
+                        text = s.save,
                         onClick = onSave,
                         modifier = Modifier.weight(1f)
                     )
@@ -242,10 +245,10 @@ internal fun BackupScreenUi(
         GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
             Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("数据备份", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                    Text(s.dataBackup, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textColor)
                     Spacer(Modifier.weight(1f))
                     Text(
-                        if (lastAt > 0) "上次 ${formatTime(lastAt)}" else "尚未备份",
+                        if (lastAt > 0) s.lastTime(formatTime(lastAt)) else s.notBackedUp,
                         fontSize = 12.sp,
                         color = textColor.copy(alpha = 0.5f)
                     )
@@ -253,7 +256,7 @@ internal fun BackupScreenUi(
 
                 Spacer(Modifier.height(14.dp))
                 GlassButton(
-                    text = "立即备份到云端",
+                    text = s.backupNow,
                     onClick = onBackup,
                     modifier = Modifier.fillMaxWidth(),
                     icon = Icons.Default.Refresh,
@@ -264,7 +267,7 @@ internal fun BackupScreenUi(
 
                 Spacer(Modifier.height(10.dp))
                 GlassButton(
-                    text = "从云端恢复",
+                    text = s.restoreFromCloud,
                     onClick = onRestore,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !working
@@ -273,7 +276,7 @@ internal fun BackupScreenUi(
                 if (lastName != null && lastAt > 0) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "最近一次：$lastName",
+                        s.latestFile(lastName.orEmpty()),
                         fontSize = 11.5.sp,
                         color = textColor.copy(alpha = 0.42f)
                     )
@@ -287,10 +290,10 @@ internal fun BackupScreenUi(
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("每天自动备份", fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        Text(s.autoDaily, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                             color = textColor.copy(alpha = 0.9f))
                         Spacer(Modifier.height(2.dp))
-                        Text("每次打开应用检查，超过 24 小时自动上传一份",
+                        Text(s.autoDailySubtitle,
                             fontSize = 11.5.sp, color = textColor.copy(alpha = 0.45f))
                     }
                     Switch(
@@ -310,14 +313,10 @@ internal fun BackupScreenUi(
         /* ---------- 说明 ---------- */
         GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
             Column(Modifier.padding(18.dp)) {
-                Text("怎么填", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                Text(s.setupGuide, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = textColor)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "坚果云：服务器填 https://dav.jianguoyun.com/dav/ ，账号是登录邮箱。" +
-                        "密码要到「账户信息 → 安全选项 → 添加应用」生成第三方应用密码，用登录密码会返回 401。\n\n" +
-                        "Nextcloud：通常是 https://你的域名/remote.php/dav/files/用户名/ 。\n\n" +
-                        "群晖：套件中心装 WebDAV Server，地址形如 http://你的IP:5005/ 。\n\n" +
-                        "备份为明文 JSON，含全部行程。目录不存在会自动创建；每份文件带时间戳，可回退到任一历史版本。",
+                    s.setupGuideBody,
                     fontSize = 12.5.sp,
                     lineHeight = 20.sp,
                     color = textColor.copy(alpha = 0.62f)
@@ -407,10 +406,11 @@ internal fun RestoreDialogContent(
     onPick: (RemoteBackup) -> Unit
 ) {
     val textColor = MaterialTheme.colorScheme.onSurface
+    val s = LocalStrings.current
     Column(Modifier.padding(20.dp)) {
-        Text("选择要恢复的备份", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textColor)
+        Text(s.restorePickTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textColor)
         Spacer(Modifier.height(4.dp))
-        Text("恢复会与本地行程合并，不会删除本机已有记录",
+        Text(s.restoreMergeHint,
             fontSize = 11.5.sp, color = textColor.copy(alpha = 0.5f))
 
         Spacer(Modifier.height(16.dp))
@@ -426,7 +426,7 @@ internal fun RestoreDialogContent(
                 Text(error, fontSize = 12.5.sp, color = Color(0xFFD93A2F), lineHeight = 19.sp)
             }
             files.isNullOrEmpty() -> Box(Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
-                Text("云端还没有备份文件，先点「立即备份到云端」",
+                Text(s.noBackups,
                     fontSize = 12.5.sp, color = textColor.copy(alpha = 0.55f), lineHeight = 19.sp)
             }
             else -> Column(
@@ -464,13 +464,13 @@ internal fun RestoreDialogContent(
         }
 
         Spacer(Modifier.height(14.dp))
-        GlassButton("取消", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+        GlassButton(s.cancel, onClick = onDismiss, modifier = Modifier.fillMaxWidth())
     }
 }
 
 private fun formatTime(ts: Long): String =
     if (ts <= 0) "—"
-    else SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(ts))
+    else SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(ts))
 
 private fun formatSize(bytes: Long): String = when {
     bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB", bytes / 1048576.0)

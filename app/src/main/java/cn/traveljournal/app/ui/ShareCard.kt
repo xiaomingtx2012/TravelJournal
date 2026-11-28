@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.*
 import cn.traveljournal.app.data.distanceKm
 import cn.traveljournal.app.data.local.TripEntity
+import cn.traveljournal.app.ui.i18n.Strings
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.*
@@ -11,7 +12,7 @@ import kotlin.math.*
 /** 生成「我的足迹」分享卡片 PNG（Canvas 手绘中国轮廓内的轨迹，不依赖地图 SDK） */
 object ShareCard {
 
-    fun create(context: Context, trips: List<TripEntity>): File {
+    fun create(context: Context, trips: List<TripEntity>, str: Strings): File {
         val w = 1080; val h = 1440
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -26,11 +27,11 @@ object ShareCard {
         val title = Paint(white).apply { textSize = 64f; typeface = Typeface.DEFAULT_BOLD }
         val sub = Paint(white).apply { textSize = 34f; alpha = 200 }
 
-        c.drawText("我的行程足迹", 60f, 130f, title)
+        c.drawText(str.shareTitle, 60f, 130f, title)
         val flights = trips.count { it.type == "flight" }
         val trains = trips.count { it.type == "train" }
         val km = trips.sumOf { distanceKm(it.fromLat, it.fromLng, it.toLat, it.toLng) }
-        c.drawText("${trips.size} 段行程 · $flights 次飞行 · $trains 次火车 · ${"%.0f".format(km)} 公里",
+        c.drawText(str.shareSummary(trips.size, flights, trains, "%.0f".format(km)),
             60f, 195f, sub)
 
         if (trips.isNotEmpty()) {
@@ -78,7 +79,7 @@ object ShareCard {
             y += 48f
         }
         val brand = Paint(white).apply { textSize = 26f; alpha = 150 }
-        c.drawText("来自「行程足迹」App", 60f, h - 40f, brand)
+        c.drawText(str.shareFooter, 60f, h - 40f, brand)
 
         val dir = File(context.cacheDir, "share").apply { mkdirs() }
         val file = File(dir, "travel_card.png")

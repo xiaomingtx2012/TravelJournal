@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,6 +21,9 @@ import cn.traveljournal.app.data.RemoteBackup
 import cn.traveljournal.app.data.local.TripEntity
 import cn.traveljournal.app.ui.*
 import cn.traveljournal.app.ui.glass.*
+import cn.traveljournal.app.ui.i18n.AppLanguage
+import cn.traveljournal.app.ui.i18n.EnStrings
+import cn.traveljournal.app.ui.i18n.LocalStrings
 import org.junit.Rule
 import org.junit.Test
 
@@ -239,6 +243,125 @@ class UIScreenshotTest {
                                 onDismiss = {}, onPick = {}
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    /* ---------- 英文界面 ---------- */
+
+    @Test
+    fun aboutBoardEn() {
+        paparazzi.snapshot {
+            CompositionLocalProvider(LocalStrings provides EnStrings) {
+                AppTheme {
+                    Box(Modifier.fillMaxSize()) {
+                        AuroraBackground()
+                        AboutScreen(autoCheck = false, language = AppLanguage.EN)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun agreementBoardEn() {
+        paparazzi.snapshot {
+            CompositionLocalProvider(LocalStrings provides EnStrings) {
+                AppTheme {
+                    Box(Modifier.fillMaxSize()) {
+                        AuroraBackground()
+                        AgreementScreen(onAgree = {}, onReject = {})
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun languageDialogBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            LanguageDialogContent(current = AppLanguage.ZH, onPick = {}, onDismiss = {})
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun formBoardEn() {
+        paparazzi.snapshot {
+            CompositionLocalProvider(LocalStrings provides EnStrings) {
+                AppTheme {
+                    val s = EnStrings
+                    Box(Modifier.fillMaxSize()) {
+                        AuroraBackground()
+                        Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                GlassIconButton(Icons.Default.Share, s.back) {}
+                                Spacer(Modifier.width(12.dp))
+                                Text(s.newTrip, fontSize = 17.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                Spacer(Modifier.weight(1f))
+                                GlassButton(s.save, onClick = {}, accent = true)
+                            }
+                            LiquidTitle(s.recordJourney, s.lookupHint)
+                            GlassCard(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        GlassTag(s.trainTag, true) {}
+                                        GlassTag(s.flightTag, false) {}
+                                    }
+                                    GlassTextField("G1", {}, s.trainNo, s.trainNoHint)
+                                    GlassButton(s.lookupStops, onClick = {}, icon = Icons.Default.Search,
+                                        modifier = Modifier.fillMaxWidth())
+                                    GlassTextField("2026-11-28", {}, s.dateLabel, "2026-11-28")
+                                    GlassTextField("Beijing South", {}, s.fromStation, s.searchPlacesHint)
+                                    GlassTextField("", {}, s.toStation, s.searchPlacesHint)
+                                    GlassTextField("", {}, s.noteLabel, s.noteHint)
+                                }
+                            }
+                            Text(s.formTip, fontSize = 12.sp, color = Color.Gray)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun backupBoardEn() {
+        paparazzi.snapshot {
+            CompositionLocalProvider(LocalStrings provides EnStrings) {
+                AppTheme {
+                    val s = EnStrings
+                    Box(Modifier.fillMaxSize()) {
+                        AuroraBackground()
+                        BackupScreenUi(
+                            cfg = WebDavConfig(
+                                "https://dav.jianguoyun.com/dav/",
+                                "traveler@example.com",
+                                "app-password",
+                                "TravelJournal"
+                            ),
+                            onCfgChange = {}, onBack = {},
+                            testing = false,
+                            testResult = true to "Connected, folder is ready",
+                            working = false,
+                            actionResult = true to s.backedUp(12, "traveljournal-20261128-203512.json"),
+                            autoDaily = true, onAutoDailyChange = {},
+                            lastAt = 1764323712000L,
+                            lastName = "traveljournal-20261128-203512.json",
+                            onTest = {}, onSave = {}, onBackup = {}, onRestore = {}
+                        )
                     }
                 }
             }

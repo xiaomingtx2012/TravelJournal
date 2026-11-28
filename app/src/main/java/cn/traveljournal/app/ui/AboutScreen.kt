@@ -30,20 +30,25 @@ import cn.traveljournal.app.BuildConfig
 import cn.traveljournal.app.data.Prefs
 import cn.traveljournal.app.data.remote.UpdateChecker
 import cn.traveljournal.app.ui.glass.*
+import cn.traveljournal.app.ui.i18n.AppLanguage
+import cn.traveljournal.app.ui.i18n.LocalStrings
 import kotlinx.coroutines.launch
 
 private const val REPO_URL = "https://github.com/xiaomingtx2012/TravelJournal"
 private const val AUTHOR = "xiaomingtx2012"
 
-/** 关于页：应用信息、版本更新、作者、协议入口 */
+/** 关于页：应用信息、语言、版本更新、作者、协议入口 */
 @Composable
 fun AboutScreen(
     autoCheck: Boolean = true,
     onOpenAgreement: () -> Unit = {},
-    onOpenBackup: () -> Unit = {}
+    onOpenBackup: () -> Unit = {},
+    language: AppLanguage = AppLanguage.ZH,
+    onLanguageChange: (AppLanguage) -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val s = LocalStrings.current
     val textColor = MaterialTheme.colorScheme.onSurface
     val primary = MaterialTheme.colorScheme.primary
 
@@ -52,6 +57,7 @@ fun AboutScreen(
     var checkedOnce by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
+    var showLanguage by remember { mutableStateOf(false) }
 
     fun openUrl(url: String) {
         runCatching {
@@ -91,7 +97,7 @@ fun AboutScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Spacer(Modifier.height(8.dp))
-        LiquidTitle("我的", "关于这个应用与它的作者")
+        LiquidTitle(s.meTitle, s.meSubtitle)
         Spacer(Modifier.height(16.dp))
 
         /* ---------- 应用名片 ---------- */
@@ -108,11 +114,11 @@ fun AboutScreen(
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("行程足迹", fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                    Text(s.appName, fontSize = 19.sp, fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.4).sp, color = textColor)
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        "v${BuildConfig.VERSION_NAME} · MIT 开源许可",
+                        "v${BuildConfig.VERSION_NAME} · ${s.mitLicense}",
                         fontSize = 12.5.sp, color = textColor.copy(alpha = 0.55f)
                     )
                 }
@@ -126,7 +132,7 @@ fun AboutScreen(
                     ) {
                         Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFFF453A)))
                         Spacer(Modifier.width(5.dp))
-                        Text("有新版本", fontSize = 11.5.sp, color = primary, fontWeight = FontWeight.SemiBold)
+                        Text(s.hasUpdate, fontSize = 11.5.sp, color = primary, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -141,16 +147,16 @@ fun AboutScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("版本更新", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                    Text(s.updates, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textColor)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         when {
-                            checking -> "正在向 GitHub 查询…"
-                            failed -> "网络不可用，请稍后重试"
+                            checking -> s.checkingUpdate
+                            failed -> s.networkUnavailable
                             result?.hasUpdate == true ->
-                                "v${result?.currentVersion} → v${result?.latestVersion} 可用"
-                            result != null -> "v${result?.currentVersion} · 已是最新版本"
-                            else -> "v${BuildConfig.VERSION_NAME} · 尚未检查"
+                                s.updateReady(result?.currentVersion.orEmpty(), result?.latestVersion.orEmpty())
+                            result != null -> s.upToDate(result?.currentVersion.orEmpty())
+                            else -> s.notChecked(BuildConfig.VERSION_NAME)
                         },
                         fontSize = 12.5.sp,
                         color = when {
@@ -163,7 +169,7 @@ fun AboutScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 GlassButton(
-                    text = if (result?.hasUpdate == true) "查看更新" else "检查更新",
+                    text = if (result?.hasUpdate == true) s.viewUpdate else s.checkUpdate,
                     onClick = {
                         if (result?.hasUpdate == true) showDialog = true else doCheck(true)
                     },
@@ -198,14 +204,14 @@ fun AboutScreen(
                     Column(Modifier.weight(1f)) {
                         Text(AUTHOR, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = textColor)
                         Spacer(Modifier.height(2.dp))
-                        Text("独立开发者 · Android / Kotlin", fontSize = 12.sp,
+                        Text(s.developerRole, fontSize = 12.sp,
                             color = textColor.copy(alpha = 0.55f))
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                LinkRow("GitHub 仓库", "github.com/xiaomingtx2012/TravelJournal") { openUrl(REPO_URL) }
+                LinkRow(s.repoTitle, "github.com/xiaomingtx2012/TravelJournal") { openUrl(REPO_URL) }
                 Spacer(Modifier.height(8.dp))
-                LinkRow("问题反馈", "提交 Issue 告诉我哪里不好用") { openUrl("$REPO_URL/issues") }
+                LinkRow(s.feedbackTitle, s.feedbackSubtitle) { openUrl("$REPO_URL/issues") }
             }
         }
 
@@ -216,11 +222,23 @@ fun AboutScreen(
         GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
             Column(Modifier.padding(vertical = 6.dp)) {
                 MenuRow(
-                    "WebDAV 备份",
+                    s.webdavBackup,
                     if (lastBackup > 0)
-                        "上次备份 ${java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(java.util.Date(lastBackup))}"
-                    else "坚果云 / Nextcloud / 群晖"
+                        s.lastBackupAt(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(lastBackup)))
+                    else s.davProviders
                 ) { onOpenBackup() }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        /* ---------- 通用设置 ---------- */
+        GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                MenuRow(
+                    s.language,
+                    if (language == AppLanguage.EN) s.languageEn else s.languageZh
+                ) { showLanguage = true }
             }
         }
 
@@ -229,22 +247,30 @@ fun AboutScreen(
         /* ---------- 条款与说明 ---------- */
         GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
             Column(Modifier.padding(vertical = 6.dp)) {
-                MenuRow("用户协议与隐私政策", "首次使用需同意") { onOpenAgreement() }
+                MenuRow(s.termsTitle, s.termsSubtitle) { onOpenAgreement() }
                 Divider()
-                MenuRow("开源许可", "MIT License") { openUrl("$REPO_URL/blob/main/LICENSE") }
+                MenuRow(s.licenseTitle, "MIT License") { openUrl("$REPO_URL/blob/main/LICENSE") }
                 Divider()
-                MenuRow("版本更新日志", "查看历史版本") { openUrl("$REPO_URL/releases") }
+                MenuRow(s.changelogTitle, s.changelogSubtitle) { openUrl("$REPO_URL/releases") }
             }
         }
 
         Spacer(Modifier.height(18.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(
-                "© 2026 行程足迹 · 用 Kotlin 与 Jetpack Compose 写成",
+                s.copyright,
                 fontSize = 11.5.sp, color = textColor.copy(alpha = 0.4f)
             )
         }
         Spacer(Modifier.height(110.dp))
+    }
+
+    if (showLanguage) {
+        LanguageDialog(
+            current = language,
+            onPick = { onLanguageChange(it); showLanguage = false },
+            onDismiss = { showLanguage = false }
+        )
     }
 
     if (showDialog && result != null) {
@@ -257,6 +283,83 @@ fun AboutScreen(
             },
             onOpenPage = { openUrl(result!!.pageUrl) }
         )
+    }
+}
+
+@Composable
+internal fun LanguageDialog(
+    current: AppLanguage,
+    onPick: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        GlassCard(
+            Modifier.fillMaxWidth(),
+            shape = SquircleShape(28.dp),
+            elevation = 26.dp
+        ) {
+            LanguageDialogContent(current = current, onPick = onPick, onDismiss = onDismiss)
+        }
+    }
+}
+
+/** 弹窗本体，抽出来便于 UI 快照测试 */
+@Composable
+internal fun LanguageDialogContent(
+    current: AppLanguage,
+    onPick: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val s = LocalStrings.current
+    val textColor = MaterialTheme.colorScheme.onSurface
+    Column(Modifier.padding(20.dp)) {
+        Text(s.languageTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textColor)
+        Spacer(Modifier.height(14.dp))
+        LanguageOption(
+            title = s.languageZh,
+            subtitle = "简体中文 · Chinese (Simplified)",
+            selected = current == AppLanguage.ZH
+        ) { onPick(AppLanguage.ZH) }
+        Spacer(Modifier.height(8.dp))
+        LanguageOption(
+            title = s.languageEn,
+            subtitle = "English (United States)",
+            selected = current == AppLanguage.EN
+        ) { onPick(AppLanguage.EN) }
+        Spacer(Modifier.height(16.dp))
+        GlassButton(s.cancel, onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun LanguageOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val textColor = MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(SquircleShape(16.dp))
+            .background(
+                if (selected) primary.copy(alpha = 0.14f) else textColor.copy(alpha = 0.04f)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Medium,
+                color = if (selected) primary else textColor.copy(alpha = 0.9f))
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, fontSize = 11.5.sp, color = textColor.copy(alpha = 0.45f))
+        }
+        if (selected) {
+            Icon(Icons.Default.Check, null, tint = primary, modifier = Modifier.size(19.dp))
+        }
     }
 }
 
@@ -344,6 +447,7 @@ internal fun UpdateDialogContent(
     onOpenPage: () -> Unit
 ) {
     val textColor = MaterialTheme.colorScheme.onSurface
+    val s = LocalStrings.current
     Column(Modifier.padding(22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -361,7 +465,7 @@ internal fun UpdateDialogContent(
             }
             Spacer(Modifier.width(12.dp))
             Column {
-                Text("发现新版本", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textColor)
+                Text(s.newVersionTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textColor)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     "v${result.currentVersion} → v${result.latestVersion}",
@@ -373,7 +477,7 @@ internal fun UpdateDialogContent(
 
         Spacer(Modifier.height(16.dp))
 
-        Text("更新内容", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        Text(s.whatsNew, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             color = textColor.copy(alpha = 0.8f))
         Spacer(Modifier.height(8.dp))
 
@@ -385,21 +489,21 @@ internal fun UpdateDialogContent(
                 .border(1.dp, textColor.copy(alpha = 0.06f), SquircleShape(16.dp))
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                ReleaseNotes(result.notes.ifBlank { "# 本次更新\n· 修复已知问题\n· 优化使用体验" })
+                ReleaseNotes(result.notes.ifBlank { s.defaultReleaseNotes })
             }
         }
 
         Spacer(Modifier.height(18.dp))
         GlassButton(
-            text = "下载更新",
+            text = s.downloadUpdate,
             onClick = onDownload,
             modifier = Modifier.fillMaxWidth(),
             accent = true
         )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassButton("查看详情", onClick = onOpenPage, modifier = Modifier.weight(1f))
-            GlassButton("稍后再说", onClick = onDismiss, modifier = Modifier.weight(1f))
+            GlassButton(s.viewRelease, onClick = onOpenPage, modifier = Modifier.weight(1f))
+            GlassButton(s.remindLater, onClick = onDismiss, modifier = Modifier.weight(1f))
         }
     }
 }

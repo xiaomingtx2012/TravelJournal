@@ -22,6 +22,8 @@
 
 <p align="left">
   <img src="docs/screenshots/agreement.png" width="24%" alt="用户协议">
+  <img src="docs/screenshots/language.png" width="24%" alt="语言切换">
+  <img src="docs/screenshots/about-en.png" width="24%" alt="英文界面">
 </p>
 
 界面采用 iOS 26 液态玻璃（Liquid Glass）风格：7 层玻璃叠加（通透渐变、镜面高光、底部收暗、边缘折射、磨砂颗粒、顶边锐光线、反射层）、自研超椭圆连续圆角，以及背景蓝/紫/薄荷/暖橙四色径向光晕。
@@ -38,6 +40,7 @@
 - **应用内版本更新** —— 读取 GitHub Releases 检查新版本，玻璃弹窗展示更新日志，一键跳转下载
 - **首次启动用户协议** —— 未同意前不进入主界面、不发起任何联网请求；协议可随时在「我的」页复看
 - **关于与作者** —— 版本号、作者、仓库地址、开源许可与问题反馈入口
+- **中英双语** —— 「我的 → 语言」一键切换简体中文 / English，界面即时生效、无需重启，选择会持久保存
 - **完全离线可用** —— Room 本地数据库，断网照常记录查看
 - **深色模式** —— 黑玻璃质感自动适配系统主题
 
@@ -74,6 +77,7 @@ app/src/main/java/cn/traveljournal/app/
     ├── AboutScreen.kt           我的：版本更新 / 作者 / 条款
     ├── BackupScreen.kt          WebDAV 备份配置与恢复
     ├── ShareCard.kt             分享卡片绘制
+    ├── i18n/Strings.kt          中英文案表 + LocalStrings
     └── glass/Glass.kt           液态玻璃组件库
 ```
 
@@ -155,6 +159,17 @@ buildConfigField("String", "API_SHARE_CODE", "\"YOUR_SHARE_CODE\"")
 ```bash
 ./gradlew :app:testDebugUnitTest --tests "cn.traveljournal.app.WebDavTest"
 ```
+
+## 多语言
+
+界面文案集中在 `ui/i18n/Strings.kt` 的 `Strings` 接口里，`ZhStrings` / `EnStrings` 两个实现分别对应简体中文与英文：
+
+- 切换语言时由 `CompositionLocalProvider(LocalStrings provides stringsFor(lang))` 触发重组，不重建 Activity，页面不会闪一下、也不会丢失滚动位置
+- 语言偏好存在 `SharedPreferences`（`Prefs.language`），默认简体中文
+- 数据层（WebDAV 错误提示、备份文件校验）用 `tr("中文", "English")` 取当前语言，保证 toast 与状态行也跟着切换
+- 若后续要加第三种语言：新增一个 `Strings` 实现，再在 `AppLanguage` 里加一项即可，编译器会提示所有未实现的文案
+
+> 注意：车次、车站、机场名称来自 12306 / OpenStreetMap 的原始数据，语言切换只影响界面文案，不改写这些地名。
 
 ## 作者
 

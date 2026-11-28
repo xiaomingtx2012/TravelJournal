@@ -28,6 +28,7 @@ import cn.traveljournal.app.data.remote.Place
 import cn.traveljournal.app.data.remote.TrainStop
 import cn.traveljournal.app.ui.glass.*
 import cn.traveljournal.app.ui.glass.SquircleShape
+import cn.traveljournal.app.ui.i18n.LocalStrings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -38,6 +39,7 @@ import java.util.UUID
 fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
+    val s = LocalStrings.current
     val trips by repo.trips.collectAsState(initial = emptyList())
     val existing = trips.find { it.id == tripId }
 
@@ -68,14 +70,14 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 16.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GlassIconButton(Icons.Default.ArrowBack, "返回") { onDone() }
+            GlassIconButton(Icons.Default.ArrowBack, s.back) { onDone() }
             Spacer(Modifier.width(12.dp))
             Text(
-                if (existing == null) "新行程" else "编辑行程",
+                if (existing == null) s.newTrip else s.editTrip,
                 fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp
             )
             Spacer(Modifier.weight(1f))
-            GlassButton("保存", onClick = {
+            GlassButton(s.save, onClick = {
                 scope.launch {
                     repo.save(
                         TripEntity(
@@ -97,23 +99,23 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             LiquidTitle(
-                if (existing == null) "记录一段旅程" else "修改行程",
-                "输入航班号/车次可联网自动识别"
+                if (existing == null) s.recordJourney else s.editJourney,
+                s.lookupHint
             )
             GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(30.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     // 类型切换
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassTag("🚄  火车", type == "train") { type = "train" }
-                        GlassTag("✈️  航班", type == "flight") { type = "flight" }
+                        GlassTag(s.trainTag, type == "train") { type = "train" }
+                        GlassTag(s.flightTag, type == "flight") { type = "flight" }
                     }
                     GlassTextField(
                         value = number, onValueChange = { number = it },
-                        label = if (type == "flight") "航班号" else "车次",
-                        placeholder = if (type == "flight") "如 CA1234" else "如 G1"
+                        label = if (type == "flight") s.flightNo else s.trainNo,
+                        placeholder = if (type == "flight") s.flightNoHint else s.trainNoHint
                     )
                     GlassButton(
-                        text = if (type == "flight") "联网查询航线" else "查询全部经停站",
+                        text = if (type == "flight") s.lookupFlight else s.lookupStops,
                         icon = Icons.Default.Search,
                         loading = looking,
                         enabled = number.isNotBlank() && !looking,
@@ -127,10 +129,10 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
                                             if (r.found && !r.stops.isNullOrEmpty()) {
                                                 stops = r.stops; trainNo = r.trainNo ?: number.trim()
                                                 showPicker = true
-                                            } else Toast.makeText(ctx, r.message ?: "未查到该车次",
+                                            } else Toast.makeText(ctx, r.message ?: s.notFoundTrain,
                                                 Toast.LENGTH_LONG).show()
                                         }
-                                        .onFailure { Toast.makeText(ctx, "查询失败：${it.message}",
+                                        .onFailure { Toast.makeText(ctx, s.lookupFailed(it.message.orEmpty()),
                                             Toast.LENGTH_LONG).show() }
                                 } else {
                                     runCatching { repo.lookup(number.trim(), date.trim(), type) }
@@ -138,12 +140,12 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
                                             if (r.found && r.from != null && r.to != null) {
                                                 r.callsign?.let { number = it }
                                                 from = r.from; to = r.to
-                                                Toast.makeText(ctx, "已识别：${r.from.n} → ${r.to.n}",
+                                                Toast.makeText(ctx, s.recognized(r.from.n, r.to.n),
                                                     Toast.LENGTH_SHORT).show()
-                                            } else Toast.makeText(ctx, r.message ?: "未查到",
+                                            } else Toast.makeText(ctx, r.message ?: s.notFound,
                                                 Toast.LENGTH_LONG).show()
                                         }
-                                        .onFailure { Toast.makeText(ctx, "查询失败：${it.message}",
+                                        .onFailure { Toast.makeText(ctx, s.lookupFailed(it.message.orEmpty()),
                                             Toast.LENGTH_LONG).show() }
                                 }
                                 looking = false
@@ -152,18 +154,24 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
                     )
                     GlassTextField(
                         value = date, onValueChange = { date = it },
-                        label = "日期", placeholder = "2026-11-28"
+                        label = s.dateLabel, placeholder = "2026-11-28"
                     )
-                    PlaceField("出发${if (type == "flight") "机场" else "车站"}", repo, type, from) { from = it }
-                    PlaceField("到达${if (type == "flight") "机场" else "车站"}", repo, type, to) { to = it }
+                    PlaceField(
+                        if (type == "flight") s.fromAirport else s.fromStation,
+                        repo, type, from
+                    ) { from = it }
+                    PlaceField(
+                        if (type == "flight") s.toAirport else s.toStation,
+                        repo, type, to
+                    ) { to = it }
                     GlassTextField(
                         value = note, onValueChange = { note = it },
-                        label = "备注", placeholder = "选填，比如座位、同行人"
+                        label = s.noteLabel, placeholder = s.noteHint
                     )
                 }
             }
             Text(
-                "小提示：火车可先查经停站，再挑上车站与下车站",
+                s.formTip,
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.45f),
                 modifier = Modifier.padding(start = 6.dp)
             )
@@ -217,6 +225,7 @@ fun StopPickerSheet(
 ) {
     var fromIdx by remember { mutableStateOf<Int?>(null) }
     var toIdx by remember { mutableStateOf<Int?>(null) }
+    val str = LocalStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -233,9 +242,9 @@ fun StopPickerSheet(
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("$trainNo 经停站", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        Text(str.stopPickerTitle(trainNo), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.3).sp)
-                        Text("先点上车站，再点下车站 · 共 ${stops.size} 站",
+                        Text(str.stopPickerHint(stops.size),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f))
                     }
                     Box(
@@ -276,22 +285,22 @@ fun StopPickerSheet(
                                 Text(s.n, fontSize = 14.5.sp,
                                     fontWeight = if (isFrom || isTo) FontWeight.SemiBold else FontWeight.Normal)
                                 val times = listOfNotNull(
-                                    s.arrive?.takeIf { it.isNotBlank() }?.let { "到 $it" },
-                                    s.depart?.takeIf { it.isNotBlank() }?.let { "发 $it" }
+                                    s.arrive?.takeIf { it.isNotBlank() }?.let { str.arriveAt(it) },
+                                    s.depart?.takeIf { it.isNotBlank() }?.let { str.departAt(it) }
                                 ).joinToString("   ")
                                 if (times.isNotBlank()) Text(times, fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(0.45f))
                             }
-                            if (isFrom) Pill("上车", MaterialTheme.colorScheme.primary)
-                            if (isTo) Pill("下车", MaterialTheme.colorScheme.secondary)
+                            if (isFrom) Pill(str.boardHere, MaterialTheme.colorScheme.primary)
+                            if (isTo) Pill(str.alightHere, MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassButton("取消", onClick = onDismiss, modifier = Modifier.weight(1f))
+                    GlassButton(str.cancel, onClick = onDismiss, modifier = Modifier.weight(1f))
                     GlassButton(
-                        "确定", accent = true,
+                        str.confirm, accent = true,
                         enabled = fromIdx != null && toIdx != null,
                         modifier = Modifier.weight(1f),
                         onClick = {
@@ -350,7 +359,7 @@ fun PlaceField(
                 } else { results = emptyList(); expanded = false }
             },
             label = { Text(label) },
-            placeholder = { Text("输入关键词联网搜索", color = MaterialTheme.colorScheme.onSurface.copy(0.3f)) },
+            placeholder = { Text(LocalStrings.current.searchPlacesHint, color = MaterialTheme.colorScheme.onSurface.copy(0.3f)) },
             singleLine = true,
             shape = SquircleShape(16.dp),
             colors = glassFieldColors(),

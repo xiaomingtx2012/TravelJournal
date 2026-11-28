@@ -1,6 +1,7 @@
 package cn.traveljournal.app.data
 
 import android.content.Context
+import cn.traveljournal.app.ui.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -122,14 +123,19 @@ object WebDavClient {
 
     /** 把 HTTP 状态码翻译成看得懂的话 */
     private fun humanError(code: Int, action: String): String = when (code) {
-        401 -> "用户名或密码错误（请用坚果云的「应用密码」，不是登录密码）"
-        403 -> "没有访问权限，请检查账号对该目录的授权"
-        404 -> "路径不存在：$action"
-        405 -> "服务器不支持该操作（可能不是 WebDAV 地址）"
-        409 -> "目录缺失（409）"
-        507 -> "云端空间不足"
-        in 500..599 -> "服务器内部错误（$code）"
-        else -> "请求失败（HTTP $code）"
+        401 -> tr(
+            "用户名或密码错误（请用坚果云的「应用密码」，不是登录密码）",
+            "Wrong username or password (use the app password, not your login password)"
+        )
+        403 -> tr("没有访问权限，请检查账号对该目录的授权",
+            "Access denied — check that this account may write to that folder")
+        404 -> tr("路径不存在：$action", "Path not found: $action")
+        405 -> tr("服务器不支持该操作（可能不是 WebDAV 地址）",
+            "The server does not support this operation (is this really a WebDAV URL?)")
+        409 -> tr("目录缺失（409）", "Folder missing (409)")
+        507 -> tr("云端空间不足", "Not enough space in the cloud")
+        in 500..599 -> tr("服务器内部错误（$code）", "Server error ($code)")
+        else -> tr("请求失败（HTTP $code）", "Request failed (HTTP $code)")
     }
 
     /** 连接测试：探测目录，不存在则尝试创建 */
@@ -144,10 +150,10 @@ object WebDavClient {
 
             client.newCall(req).execute().use { resp ->
                 when {
-                    resp.isSuccessful -> "连接成功，目录已就绪"
+                    resp.isSuccessful -> tr("连接成功，目录已就绪", "Connected, folder is ready")
                     resp.code == 404 -> {
                         ensureFolder(cfg)
-                        "连接成功，已自动创建目录 ${cfg.dirPath}"
+                        tr("连接成功，已自动创建目录 ${cfg.dirPath}", "Connected, created folder ${cfg.dirPath}")
                     }
                     else -> error(humanError(resp.code, cfg.dirPath))
                 }
@@ -222,7 +228,7 @@ object WebDavClient {
                     .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) error(humanError(resp.code, name))
-                    resp.body?.string() ?: error("服务器返回空内容")
+                    resp.body?.string() ?: error(tr("服务器返回空内容", "The server returned an empty response"))
                 }
             }
         }
