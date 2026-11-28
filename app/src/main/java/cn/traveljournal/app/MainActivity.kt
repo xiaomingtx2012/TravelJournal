@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,11 +24,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.traveljournal.app.data.Prefs
 import cn.traveljournal.app.data.TripRepository
 import cn.traveljournal.app.ui.*
 import cn.traveljournal.app.ui.glass.AuroraBackground
@@ -42,36 +43,23 @@ class MainActivity : ComponentActivity() {
         val repo = TripRepository(applicationContext)
         setContent {
             AppTheme {
-                var tab by remember { mutableStateOf(0) }
-                var editing by remember { mutableStateOf<String?>(null) }
-                var showEditor by remember { mutableStateOf(false) }
+                var agreed by remember { mutableStateOf(Prefs.isAgreed(this)) }
+                val ctx = this
 
                 Box(Modifier.fillMaxSize()) {
                     AuroraBackground()
-                    if (showEditor) {
-                        TripEditScreen(
-                            repo = repo, tripId = editing,
-                            onDone = { showEditor = false; editing = null }
+
+                    if (!agreed) {
+                        // 首次启动：必须先同意用户协议，此时不发起任何联网请求
+                        AgreementScreen(
+                            onAgree = {
+                                Prefs.setAgreed(ctx)
+                                agreed = true
+                            },
+                            onReject = { finish() }
                         )
                     } else {
-                        Box(Modifier.fillMaxSize()) {
-                            when (tab) {
-                                0 -> TripListScreen(
-                                    repo = repo,
-                                    onAdd = { editing = null; showEditor = true },
-                                    onEdit = { editing = it; showEditor = true }
-                                )
-                                else -> OverviewScreen(repo = repo)
-                            }
-                            GlassTabBar(
-                                selected = tab,
-                                onSelect = { tab = it },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .navigationBarsPadding()
-                                    .padding(bottom = 10.dp)
-                            )
-                        }
+                        MainShell(repo = repo)
                     }
                 }
             }
@@ -79,13 +67,64 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** 主界面：行程 / 总览 / 我的 三个标签 + 悬浮玻璃标签栏 */
+@Composable
+private fun MainShell(repo: TripRepository) {
+    var tab by remember { mutableStateOf(0) }
+    var editing by remember { mutableStateOf<String?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var showAgreement by remember { mutableStateOf(false) }
+
+    if (showAgreement) {
+        AgreementScreen(
+            onAgree = { showAgreement = false },
+            onReject = { showAgreement = false },
+            viewMode = true,
+            onBack = { showAgreement = false }
+        )
+        return
+    }
+
+    if (showEditor) {
+        TripEditScreen(
+            repo = repo, tripId = editing,
+            onDone = { showEditor = false; editing = null }
+        )
+        return
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        when (tab) {
+            0 -> TripListScreen(
+                repo = repo,
+                onAdd = { editing = null; showEditor = true },
+                onEdit = { editing = it; showEditor = true }
+            )
+            1 -> OverviewScreen(repo = repo)
+            else -> AboutScreen(onOpenAgreement = { showAgreement = true })
+        }
+        GlassTabBar(
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 10.dp)
+        )
+    }
+}
+
 /** 悬浮液态玻璃标签栏，指示器胶囊平滑滑动 */
 @Composable
 fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val tabs = listOf("我的行程" to Icons.Default.List, "足迹总览" to Icons.Default.Place)
+    val tabs = listOf(
+        Triple("我的行程", Icons.Default.List, 0),
+        Triple("足迹总览", Icons.Default.Place, 1),
+        Triple("我的", Icons.Default.Person, 2)
+    )
     BoxWithConstraints(
         modifier
-            .width(260.dp)
+            .width(300.dp)
             .height(62.dp)
             .liquidGlass(RoundedCornerShape(31.dp), elevation = 22.dp)
     ) {
@@ -113,8 +152,8 @@ fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
                     RoundedCornerShape(24.dp))
         )
         Row(Modifier.fillMaxSize()) {
-            tabs.forEachIndexed { i, (label, icon) ->
-                val active = selected == i
+            tabs.forEach { (label, icon, index) ->
+                val active = selected == index
                 val contentColor by animateColorAsState(
                     if (active) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     label = "c"
@@ -124,7 +163,7 @@ fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
                     Modifier
                         .width(itemW)
                         .fillMaxHeight()
-                        .clickable(interactionSource = interaction, indication = null) { onSelect(i) },
+                        .clickable(interactionSource = interaction, indication = null) { onSelect(index) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {

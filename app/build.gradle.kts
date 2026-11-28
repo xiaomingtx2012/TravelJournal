@@ -13,8 +13,8 @@ android {
         applicationId = "cn.traveljournal.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "2.0.0"
+        versionCode = 5
+        versionName = "2.1.0"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "API_BASE_URL", "\"https://ae1a0372a36fcd67f.app.workbuddy.host/\"")
         buildConfigField("String", "API_SHARE_CODE", "\"ONCXMEJQE2\"")

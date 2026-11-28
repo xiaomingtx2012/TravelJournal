@@ -14,9 +14,14 @@
 ## 界面预览
 
 <p align="left">
-  <img src="docs/screenshots/list.png" width="30%" alt="行程列表">
-  <img src="docs/screenshots/overview.png" width="30%" alt="足迹总览">
-  <img src="docs/screenshots/form.png" width="30%" alt="添加行程">
+  <img src="docs/screenshots/list.png" width="24%" alt="行程列表">
+  <img src="docs/screenshots/overview.png" width="24%" alt="足迹总览">
+  <img src="docs/screenshots/form.png" width="24%" alt="添加行程">
+  <img src="docs/screenshots/about.png" width="24%" alt="我的">
+</p>
+
+<p align="left">
+  <img src="docs/screenshots/agreement.png" width="24%" alt="用户协议">
 </p>
 
 界面采用 iOS 26 液态玻璃（Liquid Glass）风格：7 层玻璃叠加（通透渐变、镜面高光、底部收暗、边缘折射、磨砂颗粒、顶边锐光线、反射层）、自研超椭圆连续圆角，以及背景蓝/紫/薄荷/暖橙四色径向光晕。
@@ -29,6 +34,9 @@
 - **足迹总览** —— OpenStreetMap 真实底图上绘制航班线与铁路线，统计行程段数、城市数、总里程
 - **云端同步** —— 免注册，按设备 ID 双向合并，换手机不丢数据
 - **足迹分享卡片** —— 一键生成渐变海报（轨迹弧线 + 最近行程），可保存分享
+- **应用内版本更新** —— 读取 GitHub Releases 检查新版本，玻璃弹窗展示更新日志，一键跳转下载
+- **首次启动用户协议** —— 未同意前不进入主界面、不发起任何联网请求；协议可随时在「我的」页复看
+- **关于与作者** —— 版本号、作者、仓库地址、开源许可与问题反馈入口
 - **完全离线可用** —— Room 本地数据库，断网照常记录查看
 - **深色模式** —— 黑玻璃质感自动适配系统主题
 
@@ -50,13 +58,16 @@ app/src/main/java/cn/traveljournal/app/
 ├── MainActivity.kt              主框架 + 玻璃标签栏 + 路由
 ├── data/
 │   ├── local/                   Room 实体、DAO、数据库
-│   ├── remote/                  Retrofit 接口定义
+│   ├── remote/                  Retrofit 接口 + GitHub 版本检查
+│   ├── Prefs.kt                 协议同意状态、版本检查缓存
 │   └── TripRepository.kt        仓库层（本地 + 云端）
 └── ui/
     ├── Theme.kt                 主题与配色
     ├── TripListScreen.kt        行程列表
     ├── TripEditScreen.kt        新增/编辑 + 经停站选择器
     ├── OverviewScreen.kt        地图总览
+    ├── AgreementScreen.kt       用户协议（首次启动门禁）
+    ├── AboutScreen.kt           我的：版本更新 / 作者 / 条款
     ├── ShareCard.kt             分享卡片绘制
     └── glass/Glass.kt           液态玻璃组件库
 ```
@@ -105,6 +116,23 @@ buildConfigField("String", "API_SHARE_CODE", "\"YOUR_SHARE_CODE\"")
 - 航班号查询返回的是该航班号**近期实际执飞航线**，换季后航线可能变化，历史行程请手动核对
 - 车站/机场坐标为公开数据，地图落点可能有数百米偏差，不影响整体轨迹
 - 云端同步仅以随机设备 ID 标识，不收集任何个人身份信息
+
+## 版本更新机制
+
+应用通过 `https://api.github.com/repos/xiaomingtx2012/TravelJournal/releases/latest` 读取最新正式版：
+
+- 进入「我的」页自动检查，结果缓存 6 小时（GitHub 未认证接口限 60 次/小时/IP）
+- 用语义化版本逐段比较 `tag_name` 与本机 `versionName`，高于当前版本才提示
+- 弹窗展示 Release 说明（自动把 Markdown 的 `#` 标题、`-` 列表转成小标题与条目），「下载更新」直接打开 APK 资产直链
+- 发布新版本只需在 GitHub 打一个更高版本的 Release 并附上 APK，客户端即可感知
+
+## 作者
+
+**xiaomingtx2012** —— 独立开发者，专注 Android / Kotlin。
+
+- GitHub：[@xiaomingtx2012](https://github.com/xiaomingtx2012)
+- 问题反馈：[Issues](https://github.com/xiaomingtx2012/TravelJournal/issues)
+- 版本历史：[Releases](https://github.com/xiaomingtx2012/TravelJournal/releases)
 
 ## License
 

@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 
 /* ---------- iOS 连续圆角（squircle） ---------- */
 class SquircleShape(
-    private val corner: Dp = 28.dp,
+    val corner: Dp = 28.dp,
     private val smoothing: Float = 0.62f
 ) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
@@ -89,7 +89,7 @@ fun Modifier.liquidGlass(
     this
         .shadow(
             elevation = elevation,
-            shape = shape,
+            shape = shadowShapeOf(shape),
             clip = false,
             ambientColor = Color(0xFF1B2A4A).copy(alpha = if (dark) 0.55f else 0.22f),
             spotColor = Color(0xFF1B2A4A).copy(alpha = if (dark) 0.6f else 0.26f)
@@ -211,6 +211,15 @@ private fun frostGrain(scope: DrawScope, dark: Boolean) {
         }
         y += step
     }
+}
+
+/**
+ * 阴影用的近似形状：squircle 是 Path 轮廓，投阴影时退化为同半径圆角矩形。
+ * 视觉差异不可见（阴影本身是模糊的），但可避开部分渲染器对 Path 阴影的瑕疵。
+ */
+private fun shadowShapeOf(shape: Shape): Shape = when (shape) {
+    is SquircleShape -> RoundedCornerShape(shape.corner)
+    else -> shape
 }
 
 /* ================= 组件 ================= */

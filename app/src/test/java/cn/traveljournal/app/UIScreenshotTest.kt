@@ -139,4 +139,55 @@ class UIScreenshotTest {
             }
         }
     }
+
+    @Test
+    fun agreementBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    AgreementScreen(onAgree = {}, onReject = {})
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aboutBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    AboutScreen(autoCheck = false)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun updateDialogBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            UpdateDialogContent(
+                                result = cn.traveljournal.app.data.remote.UpdateChecker.Result(
+                                    latestVersion = "2.1.0",
+                                    currentVersion = "2.0.0",
+                                    hasUpdate = true,
+                                    notes = "新增\n· 应用内检查 GitHub 版本更新，发现新版本可直接下载\n· 首次启动展示用户协议与隐私政策\n· 新增「我的」页：作者信息、开源许可、问题反馈\n\n优化\n· 车次经停站加载速度提升\n· 修复深色模式下地图卡片边框过亮的问题",
+                                    pageUrl = "https://github.com/xiaomingtx2012/TravelJournal/releases",
+                                    apkUrl = null
+                                ),
+                                onDismiss = {}, onDownload = {}, onOpenPage = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }
