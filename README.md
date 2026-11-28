@@ -33,6 +33,7 @@
 - **高铁按实际区间记录** —— 列出车次全部经停站（含到发时刻），自选上车站与下车站
 - **足迹总览** —— OpenStreetMap 真实底图上绘制航班线与铁路线，统计行程段数、城市数、总里程
 - **云端同步** —— 免注册，按设备 ID 双向合并，换手机不丢数据
+- **WebDAV 备份** —— 备份到自己的坚果云 / Nextcloud / 群晖，完整 JSON、带时间戳多版本，支持手动与每日自动备份
 - **足迹分享卡片** —— 一键生成渐变海报（轨迹弧线 + 最近行程），可保存分享
 - **应用内版本更新** —— 读取 GitHub Releases 检查新版本，玻璃弹窗展示更新日志，一键跳转下载
 - **首次启动用户协议** —— 未同意前不进入主界面、不发起任何联网请求；协议可随时在「我的」页复看
@@ -60,6 +61,9 @@ app/src/main/java/cn/traveljournal/app/
 │   ├── local/                   Room 实体、DAO、数据库
 │   ├── remote/                  Retrofit 接口 + GitHub 版本检查
 │   ├── Prefs.kt                 协议同意状态、版本检查缓存
+│   ├── WebDav.kt                WebDAV 配置、客户端、PROPFIND 解析
+│   ├── BackupService.kt         备份导出与合并恢复
+│   ├── SecretBox.kt             密码的 Keystore AES-GCM 加密
 │   └── TripRepository.kt        仓库层（本地 + 云端）
 └── ui/
     ├── Theme.kt                 主题与配色
@@ -68,6 +72,7 @@ app/src/main/java/cn/traveljournal/app/
     ├── OverviewScreen.kt        地图总览
     ├── AgreementScreen.kt       用户协议（首次启动门禁）
     ├── AboutScreen.kt           我的：版本更新 / 作者 / 条款
+    ├── BackupScreen.kt          WebDAV 备份配置与恢复
     ├── ShareCard.kt             分享卡片绘制
     └── glass/Glass.kt           液态玻璃组件库
 ```
@@ -125,6 +130,31 @@ buildConfigField("String", "API_SHARE_CODE", "\"YOUR_SHARE_CODE\"")
 - 用语义化版本逐段比较 `tag_name` 与本机 `versionName`，高于当前版本才提示
 - 弹窗展示 Release 说明（自动把 Markdown 的 `#` 标题、`-` 列表转成小标题与条目），「下载更新」直接打开 APK 资产直链
 - 发布新版本只需在 GitHub 打一个更高版本的 Release 并附上 APK，客户端即可感知
+
+## WebDAV 备份
+
+数据可以完整备份到你自己的网盘，不依赖本项目的服务端。「我的 → WebDAV 备份」填入四项即可：
+
+| 服务 | 服务器地址 | 备注 |
+|---|---|---|
+| 坚果云 | `https://dav.jianguoyun.com/dav/` | 密码必须在「账户信息 → 安全选项 → 添加应用」生成第三方应用密码，用登录密码会返回 401 |
+| Nextcloud | `https://域名/remote.php/dav/files/用户名/` | 用户名要同时写进地址和账号栏 |
+| 群晖 | `http://内网IP:5005/` | 套件中心安装 WebDAV Server 后启用 |
+
+实现要点：
+
+- 只依赖标准 WebDAV 动词（`PROPFIND` / `MKCOL` / `PUT` / `GET`），没有引入第三方 SDK
+- 备份为明文 JSON（`traveljournal-年月日-时分秒.json`），每份带时间戳，可回退到任意历史版本
+- 恢复采用合并策略：按 `id` 取 `updatedAt` 较新的一份，**不会删除本机已有行程**
+- 目录不存在时自动逐级 `MKCOL`
+- 密码用 Android Keystore 里的 AES-GCM 密钥加密后存储，密钥不可导出
+- 可开启「每天自动备份」：每次启动检查，距上次超过 24 小时则静默上传一份
+
+协议层有 6 个单元测试（`WebDavTest.kt`，用 MockWebServer 模拟服务器），覆盖目录拼接、PROPFIND 解析与排序、PUT 上传、409 自动建目录重试、401 错误翻译。
+
+```bash
+./gradlew :app:testDebugUnitTest --tests "cn.traveljournal.app.WebDavTest"
+```
 
 ## 作者
 

@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import cn.traveljournal.app.data.WebDavConfig
+import cn.traveljournal.app.data.RemoteBackup
 import cn.traveljournal.app.data.local.TripEntity
 import cn.traveljournal.app.ui.*
 import cn.traveljournal.app.ui.glass.*
@@ -190,4 +192,56 @@ class UIScreenshotTest {
         }
     }
 
+
+    @Test
+    fun backupBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    BackupScreenUi(
+                        cfg = WebDavConfig(
+                            "https://dav.jianguoyun.com/dav/",
+                            "traveler@example.com",
+                            "app-password",
+                            "TravelJournal"
+                        ),
+                        onCfgChange = {}, onBack = {},
+                        testing = false,
+                        testResult = true to "连接成功，目录已就绪",
+                        working = false,
+                        actionResult = true to "已备份 12 条行程（traveljournal-20261128-203512.json）",
+                        autoDaily = true, onAutoDailyChange = {},
+                        lastAt = 1764323712000L,
+                        lastName = "traveljournal-20261128-203512.json",
+                        onTest = {}, onSave = {}, onBackup = {}, onRestore = {}
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun restoreDialogBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            RestoreDialogContent(
+                                loading = false, error = null,
+                                files = listOf(
+                                    RemoteBackup("traveljournal-20261128-203512.json", 8421, 1764323712000L),
+                                    RemoteBackup("traveljournal-20261120-091500.json", 8190, 1763644500000L),
+                                    RemoteBackup("traveljournal-20261101-183001.json", 7012, 1761993000000L)
+                                ),
+                                onDismiss = {}, onPick = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

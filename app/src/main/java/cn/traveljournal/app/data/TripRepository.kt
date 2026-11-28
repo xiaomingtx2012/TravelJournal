@@ -36,6 +36,19 @@ class TripRepository(context: Context) {
         else ApiClient.api.trainSearch(
             number, date.ifBlank { java.time.LocalDate.now().toString() })
 
+    /** 读取全部行程（备份用） */
+    suspend fun allTrips(): List<TripEntity> = dao.getAll()
+
+    /** 把外部行程合并进本地：同 id 取 updatedAt 较新者，不删除本机独有记录 */
+    suspend fun mergeIncoming(remote: List<TripEntity>): Int {
+        val merged = (dao.getAll() + remote)
+            .groupBy { it.id }
+            .map { (_, list) -> list.maxBy { it.updatedAt } }
+        dao.clear()
+        dao.upsertAll(merged)
+        return merged.size
+    }
+
     /** 双向合并同步：以 updatedAt 较新者为准 */
     suspend fun sync(): Result<Int> = runCatching {
         val local = dao.getAll()

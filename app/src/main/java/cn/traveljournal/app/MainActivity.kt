@@ -23,13 +23,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.traveljournal.app.data.BackupService
 import cn.traveljournal.app.data.Prefs
 import cn.traveljournal.app.data.TripRepository
+import cn.traveljournal.app.data.WebDavStore
 import cn.traveljournal.app.ui.*
 import cn.traveljournal.app.ui.glass.AuroraBackground
 import cn.traveljournal.app.ui.glass.liquidGlass
@@ -74,6 +77,25 @@ private fun MainShell(repo: TripRepository) {
     var editing by remember { mutableStateOf<String?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var showAgreement by remember { mutableStateOf(false) }
+    var showBackup by remember { mutableStateOf(false) }
+
+    // 每天首次启动静默备份一次（需用户开启自动备份）
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) {
+        if (!WebDavStore.isAutoDaily(ctx)) return@LaunchedEffect
+        val cfg = WebDavStore.load(ctx)
+        if (!cfg.isReady) return@LaunchedEffect
+        val last = WebDavStore.lastBackupAt(ctx)
+        if (System.currentTimeMillis() - last < 24 * 3600_000L) return@LaunchedEffect
+        BackupService.backup(repo, cfg).onSuccess { (name, _) ->
+            WebDavStore.noteBackup(ctx, System.currentTimeMillis(), name)
+        }
+    }
+
+    if (showBackup) {
+        BackupScreen(repo = repo, onBack = { showBackup = false })
+        return
+    }
 
     if (showAgreement) {
         AgreementScreen(
@@ -101,7 +123,10 @@ private fun MainShell(repo: TripRepository) {
                 onEdit = { editing = it; showEditor = true }
             )
             1 -> OverviewScreen(repo = repo)
-            else -> AboutScreen(onOpenAgreement = { showAgreement = true })
+            else -> AboutScreen(
+                onOpenAgreement = { showAgreement = true },
+                onOpenBackup = { showBackup = true }
+            )
         }
         GlassTabBar(
             selected = tab,

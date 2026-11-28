@@ -13,8 +13,8 @@ android {
         applicationId = "cn.traveljournal.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 5
-        versionName = "2.1.0"
+        versionCode = 6
+        versionName = "2.2.0"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "API_BASE_URL", "\"https://ae1a0372a36fcd67f.app.workbuddy.host/\"")
         buildConfigField("String", "API_SHARE_CODE", "\"ONCXMEJQE2\"")
@@ -61,4 +61,5 @@ dependencies {
     implementation("org.osmdroid:osmdroid-android:6.1.18")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

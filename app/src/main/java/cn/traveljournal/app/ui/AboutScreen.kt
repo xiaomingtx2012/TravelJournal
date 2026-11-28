@@ -39,7 +39,8 @@ private const val AUTHOR = "xiaomingtx2012"
 @Composable
 fun AboutScreen(
     autoCheck: Boolean = true,
-    onOpenAgreement: () -> Unit = {}
+    onOpenAgreement: () -> Unit = {},
+    onOpenBackup: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -205,6 +206,21 @@ fun AboutScreen(
                 LinkRow("GitHub 仓库", "github.com/xiaomingtx2012/TravelJournal") { openUrl(REPO_URL) }
                 Spacer(Modifier.height(8.dp))
                 LinkRow("问题反馈", "提交 Issue 告诉我哪里不好用") { openUrl("$REPO_URL/issues") }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        /* ---------- 数据备份 ---------- */
+        val lastBackup = remember { cn.traveljournal.app.data.WebDavStore.lastBackupAt(ctx) }
+        GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                MenuRow(
+                    "WebDAV 备份",
+                    if (lastBackup > 0)
+                        "上次备份 ${java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(java.util.Date(lastBackup))}"
+                    else "坚果云 / Nextcloud / 群晖"
+                ) { onOpenBackup() }
             }
         }
 
