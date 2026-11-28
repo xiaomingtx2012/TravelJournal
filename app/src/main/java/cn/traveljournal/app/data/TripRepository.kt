@@ -1,20 +1,31 @@
 package cn.traveljournal.app.data
 
 import android.content.Context
+import android.net.Uri
 import cn.traveljournal.app.data.local.AppDatabase
 import cn.traveljournal.app.data.local.TripEntity
+import cn.traveljournal.app.data.local.TripPhoto
 import cn.traveljournal.app.data.remote.ApiClient
 import cn.traveljournal.app.data.remote.Place
 import cn.traveljournal.app.data.remote.PushBody
+import cn.traveljournal.app.ui.i18n.tr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.*
 
 class TripRepository(context: Context) {
-    private val dao = AppDatabase.get(context).tripDao()
-    private val prefs = context.getSharedPreferences("travel_prefs", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val db = AppDatabase.get(appContext)
+    private val dao = db.tripDao()
+    private val photoDao = db.photoDao()
+    private val prefs = appContext.getSharedPreferences("travel_prefs", Context.MODE_PRIVATE)
 
     val trips: Flow<List<TripEntity>> = dao.observeAll()
+
+    /** 全部行程照片（仅本机，用于列表缩略图） */
+    val photos: Flow<List<TripPhoto>> = photoDao.observeAll()
 
     /** 设备 ID：云同步的身份标识，自动生成无需注册 */
     val deviceId: String
@@ -22,7 +33,11 @@ class TripRepository(context: Context) {
             .also { prefs.edit().putString("device_id", it).apply() }
 
     suspend fun save(trip: TripEntity) = dao.upsert(trip.copy(updatedAt = System.currentTimeMillis()))
-    suspend fun delete(id: String) = dao.deleteById(id)
+
+    suspend fun delete(id: String) {
+        dao.deleteById(id)
+        deletePhotosOf(id)
+    }
 
     suspend fun searchPlaces(q: String, type: String): List<Place> =
         ApiClient.api.searchPlaces(q, type.ifBlank { null }).results
@@ -32,11 +47,41 @@ class TripRepository(context: Context) {
         number, date.ifBlank { java.time.LocalDate.now().toString() })
 
     suspend fun lookup(number: String, date: String, type: String) =
-        if (type == "flight") ApiClient.api.flightSearch(number)
+        if (type == "flight") ApiClient.api.flightSearch(
+            number, date.ifBlank { java.time.LocalDate.now().toString() })
         else ApiClient.api.trainSearch(
             number, date.ifBlank { java.time.LocalDate.now().toString() })
 
-    /** 读取全部行程（备份用） */
+    /* ---------- 照片：只在本机，永不上传 ---------- */
+
+    suspend fun photosFor(tripId: String): List<TripPhoto> = photoDao.listFor(tripId)
+
+    suspend fun addPhoto(tripId: String, uri: Uri): Result<Unit> = runCatching {
+        val path = withContext(Dispatchers.IO) { PhotoStore.import(appContext, uri) }
+            ?: error(tr("读取图片失败，换一张试试", "Couldn't read that image, try another one"))
+        photoDao.insert(TripPhoto(UUID.randomUUID().toString(), tripId, path))
+    }
+
+    suspend fun deletePhoto(photo: TripPhoto) {
+        photoDao.deleteById(photo.id)
+        PhotoStore.delete(photo.path)
+    }
+
+    suspend fun deletePhotosOf(tripId: String) {
+        photoDao.listFor(tripId).forEach { PhotoStore.delete(it.path) }
+        photoDao.deleteForTrip(tripId)
+    }
+
+    /** 指向已不存在行程的照片（取消新建、云同步删掉记录等），一并清掉 */
+    suspend fun pruneOrphanPhotos() {
+        val alive = dao.getAll().map { it.id }.toSet()
+        photoDao.all().filter { it.tripId !in alive }.forEach {
+            photoDao.deleteById(it.id)
+            PhotoStore.delete(it.path)
+        }
+    }
+
+    /** 读取全部行程（备份用，不含照片） */
     suspend fun allTrips(): List<TripEntity> = dao.getAll()
 
     /** 把外部行程合并进本地：同 id 取 updatedAt 较新者，不删除本机独有记录 */
@@ -46,19 +91,22 @@ class TripRepository(context: Context) {
             .map { (_, list) -> list.maxBy { it.updatedAt } }
         dao.clear()
         dao.upsertAll(merged)
+        pruneOrphanPhotos()
         return merged.size
     }
 
     /** 双向合并同步：以 updatedAt 较新者为准 */
     suspend fun sync(): Result<Int> = runCatching {
         val local = dao.getAll()
-        val remote = ApiClient.api.pull(deviceId).trips ?: emptyList()
+        // 服务端可能存有旧版本写入、缺字段的记录，补齐后再合并
+        val remote = TripJson.sanitize(ApiClient.api.pull(deviceId).trips ?: emptyList())
         val merged = (local + remote)
             .groupBy { it.id }
             .map { (_, list) -> list.maxBy { it.updatedAt } }
         dao.clear()
         dao.upsertAll(merged)
         ApiClient.api.push(deviceId, PushBody(merged))
+        pruneOrphanPhotos()
         merged.size
     }
 }

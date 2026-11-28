@@ -17,7 +17,18 @@ data class PushBody(val trips: List<TripEntity>)
 data class LookupResponse(
     val found: Boolean, val message: String?,
     val callsign: String?, val trainNo: String?, val airline: String?,
-    val from: Place?, val to: Place?
+    val from: Place?, val to: Place?,
+    /** 以下字段来自按日期的航班排班查询 */
+    val dateExact: Boolean? = null,
+    val departTime: String? = null,
+    val arriveTime: String? = null,
+    val scheduledDepartTime: String? = null,
+    val scheduledArriveTime: String? = null,
+    val arriveDayOffset: Int? = null,
+    val fromTerminal: String? = null,
+    val toTerminal: String? = null,
+    val gate: String? = null,
+    val actual: Boolean? = null
 )
 data class TrainStop(
     val n: String, val c: String, val t: String, val code: String?,
@@ -37,7 +48,10 @@ interface TravelApi {
     ): PlaceResponse
 
     @GET("api/flight/search")
-    suspend fun flightSearch(@Query("no") no: String): LookupResponse
+    suspend fun flightSearch(
+        @Query("no") no: String,
+        @Query("date") date: String? = null
+    ): LookupResponse
 
     @GET("api/train/search")
     suspend fun trainSearch(@Query("no") no: String, @Query("date") date: String): LookupResponse

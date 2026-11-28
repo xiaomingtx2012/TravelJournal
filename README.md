@@ -26,20 +26,28 @@
   <img src="docs/screenshots/about-en.png" width="24%" alt="英文界面">
 </p>
 
+<p align="left">
+  <img src="docs/screenshots/share-styles.png" width="24%" alt="分享样式">
+  <img src="docs/screenshots/share-ocean.png" width="24%" alt="分享卡片·深蓝航线">
+  <img src="docs/screenshots/share-paper.png" width="24%" alt="分享卡片·纸白极简">
+</p>
+
 界面采用 iOS 26 液态玻璃（Liquid Glass）风格：7 层玻璃叠加（通透渐变、镜面高光、底部收暗、边缘折射、磨砂颗粒、顶边锐光线、反射层）、自研超椭圆连续圆角，以及背景蓝/紫/薄荷/暖橙四色径向光晕。
 
 ## 功能
 
-- **航班 / 火车双模式记录** —— 航班号或车次、日期、备注，左滑删除、点击编辑
+- **航班 / 火车双模式记录** —— 航班号或车次、日期、起降时刻、备注，点击编辑、垃圾桶删除
 - **联网自动识别航线** —— 输入航班号（如 MU5103）或车次（如 G1），出发地和目的地自动填好
+- **按日期的航班排班** —— 查询时带上日期，调图后换机场也能查准；同时带出计划起降时刻、航站楼，红眼航班自动标「次日 +1」
+- **行程照片（只存本机）** —— 机场、车站、登机牌随手拍，支持多图、点开大图、随手删除；照片不上传、不云同步、不进备份
 - **高铁按实际区间记录** —— 列出车次全部经停站（含到发时刻），自选上车站与下车站
 - **足迹总览** —— OpenStreetMap 真实底图上绘制航班线与铁路线，统计行程段数、城市数、总里程
 - **云端同步** —— 免注册，按设备 ID 双向合并，换手机不丢数据
 - **WebDAV 备份** —— 备份到自己的坚果云 / Nextcloud / 群晖，完整 JSON、带时间戳多版本，支持手动与每日自动备份
-- **足迹分享卡片** —— 一键生成渐变海报（轨迹弧线 + 最近行程），可保存分享
+- **足迹分享卡片** —— 四种样式（深蓝航线 / 午夜金线 / 纸白极简 / 日落暖霞），实时预览后再分享
 - **应用内版本更新** —— 读取 GitHub Releases 检查新版本，玻璃弹窗展示更新日志，一键跳转下载
 - **首次启动用户协议** —— 未同意前不进入主界面、不发起任何联网请求；协议可随时在「我的」页复看
-- **关于与作者** —— 版本号、作者、仓库地址、开源许可与问题反馈入口
+- **关于与作者** —— 版本号、两位作者（开发 / UI 设计）的主页、仓库地址、开源许可与问题反馈入口
 - **中英双语** —— 「我的 → 语言」一键切换简体中文 / English，界面即时生效、无需重启，选择会持久保存
 - **完全离线可用** —— Room 本地数据库，断网照常记录查看
 - **深色模式** —— 黑玻璃质感自动适配系统主题
@@ -67,7 +75,9 @@ app/src/main/java/cn/traveljournal/app/
 │   ├── WebDav.kt                WebDAV 配置、客户端、PROPFIND 解析
 │   ├── BackupService.kt         备份导出与合并恢复
 │   ├── SecretBox.kt             密码的 Keystore AES-GCM 加密
-│   └── TripRepository.kt        仓库层（本地 + 云端）
+│   ├── PhotoStore.kt            照片压缩落盘与缩略图解码（仅本机）
+│   ├── TripJson.kt              旧备份/旧同步数据的字段补齐
+│   └── TripRepository.kt        仓库层（本地 + 云端 + 照片）
 └── ui/
     ├── Theme.kt                 主题与配色
     ├── TripListScreen.kt        行程列表
@@ -76,7 +86,10 @@ app/src/main/java/cn/traveljournal/app/
     ├── AgreementScreen.kt       用户协议（首次启动门禁）
     ├── AboutScreen.kt           我的：版本更新 / 作者 / 条款
     ├── BackupScreen.kt          WebDAV 备份配置与恢复
-    ├── ShareCard.kt             分享卡片绘制
+    ├── ShareCard.kt             分享卡片绘制（四种样式）
+    ├── ShareSheet.kt            分享面板：样式选择 + 实时预览
+    ├── PhotoUi.kt               照片缩略图与全屏查看
+    ├── TimeUtil.kt              HH:mm 输入校验与补零
     ├── i18n/Strings.kt          中英文案表 + LocalStrings
     └── glass/Glass.kt           液态玻璃组件库
 ```
@@ -107,7 +120,7 @@ echo "sdk.dir=/your/path/to/android-sdk" > local.properties
 | 接口 | 用途 |
 |---|---|
 | `GET /api/places?q=&type=` | 机场/车站关键词搜索（内置 50+ 机场、100+ 车站） |
-| `GET /api/flight/search?no=` | 航班号查航线（数据源 adsbdb） |
+| `GET /api/flight/search?no=&date=` | 按日期查航班排班：起降机场、时刻、航站楼（FlightStats，最近一周）；更早/未来日期回退 adsbdb 的近期航线 |
 | `GET /api/train/stops?no=&date=` | 车次全部经停站（数据源 12306，小站坐标经 OSM 地理编码补全并缓存） |
 | `GET /api/sync` / `POST /api/sync` | 行程云端同步 |
 
@@ -120,9 +133,16 @@ buildConfigField("String", "API_SHARE_CODE", "\"YOUR_SHARE_CODE\"")
 
 > 仓库默认指向作者自建的演示服务，仅用于体验。长期使用请自建部署：`npm install && PORT=8080 node server.js`。
 
+## 照片与隐私
+
+- 照片通过系统相册选择器导入（`PickMultipleVisualMedia`），**不申请存储权限**，也不读整个相册
+- 导入时按最长边 1600px、JPEG 88% 重新编码，落在应用私有目录 `files/photos`，卸载即清除
+- 照片独立存在 `trip_photos` 表，**不进入云同步、不进入 WebDAV 备份**；换设备需要重新添加
+- 取消新建行程时会把刚导入的照片一并删掉，云同步删掉记录后也会清理孤儿照片
+
 ## 说明
 
-- 航班号查询返回的是该航班号**近期实际执飞航线**，换季后航线可能变化，历史行程请手动核对
+- 航班按日期查询依赖 FlightStats 的公开排班（约最近一周），更早或更远的日期会回退到 adsbdb 的近期航线，界面会提示「该日期暂无排班数据」，此时起降机场与时刻请手动核对
 - 车站/机场坐标为公开数据，地图落点可能有数百米偏差，不影响整体轨迹
 - 云端同步仅以随机设备 ID 标识，不收集任何个人身份信息
 
@@ -173,9 +193,11 @@ buildConfigField("String", "API_SHARE_CODE", "\"YOUR_SHARE_CODE\"")
 
 ## 作者
 
-**xiaomingtx2012** —— 独立开发者，专注 Android / Kotlin。
+| 角色 | 作者 | 主页 |
+|---|---|---|
+| 开发 · Android / Kotlin | xiaomingtx2012 | [@xiaomingtx2012](https://github.com/xiaomingtx2012) |
+| UI 设计 · 界面与视觉 | 15018159913-hash | [@15018159913-hash](https://github.com/15018159913-hash) |
 
-- GitHub：[@xiaomingtx2012](https://github.com/xiaomingtx2012)
 - 问题反馈：[Issues](https://github.com/xiaomingtx2012/TravelJournal/issues)
 - 版本历史：[Releases](https://github.com/xiaomingtx2012/TravelJournal/releases)
 

@@ -287,6 +287,14 @@ internal fun BackupScreenUi(
                     StatusLine(ok, msg)
                 }
 
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    s.photoBackupNote,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    color = textColor.copy(alpha = 0.4f)
+                )
+
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

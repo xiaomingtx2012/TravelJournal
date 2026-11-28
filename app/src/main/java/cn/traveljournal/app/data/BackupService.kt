@@ -48,7 +48,12 @@ object BackupService {
         if (parsed.trips.isNullOrEmpty()) {
             return Result.failure(IllegalStateException(tr("备份中没有行程记录", "The backup contains no trips")))
         }
-        return runCatching { repo.mergeIncoming(parsed.trips.orEmpty()) }
+        // 旧版本备份缺少起降时刻等字段，先补齐再合并
+        val clean = TripJson.sanitize(parsed.trips.orEmpty())
+        if (clean.isEmpty()) {
+            return Result.failure(IllegalStateException(tr("备份中没有可用的行程", "The backup contains no usable trips")))
+        }
+        return runCatching { repo.mergeIncoming(clean) }
     }
 
     /** 读取备份里的条数与导出时间，用于恢复前的确认提示 */

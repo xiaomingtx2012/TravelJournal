@@ -1,6 +1,5 @@
 package cn.traveljournal.app.ui
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -29,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import cn.traveljournal.app.data.TripRepository
 import cn.traveljournal.app.data.distanceKm
 import cn.traveljournal.app.data.local.TripEntity
@@ -48,6 +46,10 @@ fun TripListScreen(
     val ctx = LocalContext.current
     val s = LocalStrings.current
     var syncing by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<String?>(null) }
+    val photos by repo.photos.collectAsState(initial = emptyList())
+    val photosByTrip = photos.groupBy { it.tripId }
     val totalKm = trips.sumOf { distanceKm(it.fromLat, it.fromLng, it.toLat, it.toLng) }
 
     Box(Modifier.fillMaxSize()) {
@@ -63,22 +65,7 @@ fun TripListScreen(
                     else s.listSummary(trips.size, "%.0f".format(totalKm))
                 )
                 Spacer(Modifier.weight(1f))
-                GlassIconButton(Icons.Default.Share, s.shareCard) {
-                    scope.launch {
-                        try {
-                            val file = ShareCard.create(ctx, trips, s)
-                            val uri = FileProvider.getUriForFile(ctx, "cn.traveljournal.app.fileprovider", file)
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "image/png"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            ctx.startActivity(Intent.createChooser(intent, s.shareChooser))
-                        } catch (e: Exception) {
-                            Toast.makeText(ctx, s.shareFailed, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
+                GlassIconButton(Icons.Default.Share, s.shareCard) { showShare = true }
                 Spacer(Modifier.width(10.dp))
                 GlassIconButton(Icons.Default.Refresh, s.cloudSync, enabled = !syncing) {
                     scope.launch {
@@ -120,9 +107,14 @@ fun TripListScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(trips, key = { it.id }) { t ->
-                        TripGlassCard(t, onClick = { onEdit(t.id) }, onDelete = {
-                            scope.launch { repo.delete(t.id) }
-                        })
+                        TripGlassCard(
+                            t = t,
+                            photo = photosByTrip[t.id]?.firstOrNull()?.path,
+                            photoCount = photosByTrip[t.id]?.size ?: 0,
+                            onClick = { onEdit(t.id) },
+                            onPhotoClick = { path -> viewing = path },
+                            onDelete = { scope.launch { repo.delete(t.id) } }
+                        )
                     }
                 }
             }
@@ -156,10 +148,22 @@ fun TripListScreen(
             Icon(Icons.Default.Add, s.addTrip, tint = Color.White, modifier = Modifier.size(27.dp))
         }
     }
+
+    if (showShare) {
+        ShareSheet(trips = trips, onDismiss = { showShare = false })
+    }
+    viewing?.let { path -> PhotoViewer(path) { viewing = null } }
 }
 
 @Composable
-fun TripGlassCard(t: TripEntity, onClick: () -> Unit, onDelete: () -> Unit) {
+fun TripGlassCard(
+    t: TripEntity,
+    photo: String? = null,
+    photoCount: Int = 0,
+    onClick: () -> Unit,
+    onPhotoClick: (String) -> Unit = {},
+    onDelete: () -> Unit
+) {
     val s = LocalStrings.current
     val km = distanceKm(t.fromLat, t.fromLng, t.toLat, t.toLng)
     val isFlight = t.type == "flight"
@@ -189,18 +193,56 @@ fun TripGlassCard(t: TripEntity, onClick: () -> Unit, onDelete: () -> Unit) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(3.dp))
-                Text(
-                    listOf(
-                        t.date,
-                        t.number.ifBlank { if (isFlight) s.flightWord else s.trainWord },
-                        "${"%.0f".format(km)} km"
-                    ).joinToString("  ·  "),
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f)
-                )
+                val meta = listOf(
+                    t.date,
+                    t.number.ifBlank { if (isFlight) s.flightWord else s.trainWord },
+                    "${"%.0f".format(km)} km"
+                ).joinToString("  ·  ")
+                if (t.timeRange.isNotBlank()) {
+                    Text(
+                        t.timeRange,
+                        fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
+                        color = accent.copy(alpha = 0.95f)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        meta,
+                        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.45f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Text(
+                        meta,
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (t.note.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(t.note, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.42f),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (photo != null) {
+                Spacer(Modifier.width(8.dp))
+                Box {
+                    PhotoThumb(
+                        path = photo,
+                        size = 42.dp,
+                        corner = 12.dp,
+                        onOpen = { onPhotoClick(photo) }
+                    )
+                    if (photoCount > 1) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomEnd)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.55f))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Text("$photoCount", color = Color.White, fontSize = 9.sp)
+                        }
+                    }
                 }
             }
             Spacer(Modifier.width(6.dp))

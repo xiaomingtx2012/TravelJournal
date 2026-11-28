@@ -35,7 +35,10 @@ import cn.traveljournal.app.ui.i18n.LocalStrings
 import kotlinx.coroutines.launch
 
 private const val REPO_URL = "https://github.com/xiaomingtx2012/TravelJournal"
-private const val AUTHOR = "xiaomingtx2012"
+private const val AUTHOR_DEV = "xiaomingtx2012"
+private const val AUTHOR_UI = "15018159913-hash"
+private const val PROFILE_DEV = "https://github.com/xiaomingtx2012"
+private const val PROFILE_UI = "https://github.com/15018159913-hash"
 
 /** 关于页：应用信息、语言、版本更新、作者、协议入口 */
 @Composable
@@ -183,32 +186,28 @@ fun AboutScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        /* ---------- 作者 ---------- */
+        /* ---------- 作者：开发 + UI 设计 ---------- */
         GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
             Column(Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF6EA8FF), Color(0xFF5FE3D0))
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("T", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-                    Spacer(Modifier.width(13.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(AUTHOR, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = textColor)
-                        Spacer(Modifier.height(2.dp))
-                        Text(s.developerRole, fontSize = 12.sp,
-                            color = textColor.copy(alpha = 0.55f))
-                    }
-                }
+                Text(s.authorsTitle, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = textColor.copy(alpha = 0.45f), letterSpacing = 0.6.sp)
                 Spacer(Modifier.height(14.dp))
+                AuthorRow(
+                    name = AUTHOR_DEV,
+                    role = s.developerRole,
+                    badge = "X",
+                    gradient = listOf(Color(0xFF6EA8FF), Color(0xFF5FE3D0)),
+                    profileHint = s.openProfile
+                ) { openUrl(PROFILE_DEV) }
+                Spacer(Modifier.height(14.dp))
+                AuthorRow(
+                    name = AUTHOR_UI,
+                    role = s.designRole,
+                    badge = "1",
+                    gradient = listOf(Color(0xFFFFB07A), Color(0xFFE0629B)),
+                    profileHint = s.openProfile
+                ) { openUrl(PROFILE_UI) }
+                Spacer(Modifier.height(16.dp))
                 LinkRow(s.repoTitle, "github.com/xiaomingtx2012/TravelJournal") { openUrl(REPO_URL) }
                 Spacer(Modifier.height(8.dp))
                 LinkRow(s.feedbackTitle, s.feedbackSubtitle) { openUrl("$REPO_URL/issues") }
@@ -359,6 +358,45 @@ private fun LanguageOption(
         }
         if (selected) {
             Icon(Icons.Default.Check, null, tint = primary, modifier = Modifier.size(19.dp))
+        }
+    }
+}
+
+@Composable
+private fun AuthorRow(
+    name: String,
+    role: String,
+    badge: String,
+    gradient: List<Color>,
+    profileHint: String,
+    onClick: () -> Unit
+) {
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(SquircleShape(16.dp))
+            .clickable { onClick() }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(gradient)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(badge, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+            Spacer(Modifier.height(2.dp))
+            Text(role, fontSize = 12.sp, color = textColor.copy(alpha = 0.55f))
+            Spacer(Modifier.height(2.dp))
+            Text("$profileHint ↗", fontSize = 11.sp, color = primary.copy(alpha = 0.85f))
         }
     }
 }

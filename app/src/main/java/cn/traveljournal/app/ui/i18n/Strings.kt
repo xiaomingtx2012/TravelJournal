@@ -89,6 +89,18 @@ interface Strings {
     val noteLabel: String
     val noteHint: String
     val formTip: String
+    val departTimeLabel: String
+    val arriveTimeLabel: String
+    val timeHint: String
+    val timePick: String
+    val nextDay: String
+    fun routeApprox(from: String, to: String): String
+    val photosTitle: String
+    val photosSubtitle: String
+    val addPhoto: String
+    val photosLocalOnly: String
+    fun photoCount(count: Int): String
+    val photoView: String
     fun stopPickerTitle(no: String): String
     fun stopPickerHint(count: Int): String
     val boardHere: String
@@ -121,6 +133,9 @@ interface Strings {
     val viewUpdate: String
     val checkUpdate: String
     val developerRole: String
+    val designRole: String
+    val authorsTitle: String
+    val openProfile: String
     val repoTitle: String
     val feedbackTitle: String
     val feedbackSubtitle: String
@@ -192,7 +207,18 @@ interface Strings {
     // 分享卡片
     val shareTitle: String
     fun shareSummary(count: Int, flights: Int, trains: Int, km: String): String
+    fun shareCounts(count: Int, flights: Int, trains: Int): String
     val shareFooter: String
+    val shareSheetTitle: String
+    val shareStyleLabel: String
+    val shareStyleHint: String
+    val styleOcean: String
+    val styleMidnight: String
+    val stylePaper: String
+    val styleSunset: String
+    val shareAction: String
+    val generating: String
+    val photoBackupNote: String
 }
 
 object ZhStrings : Strings {
@@ -245,6 +271,18 @@ object ZhStrings : Strings {
     override val noteLabel = "备注"
     override val noteHint = "选填，比如座位、同行人"
     override val formTip = "小提示：火车可先查经停站，再挑上车站与下车站"
+    override val departTimeLabel = "出发时间"
+    override val arriveTimeLabel = "到达时间"
+    override val timeHint = "选填，精确到分钟"
+    override val timePick = "选择时间"
+    override val nextDay = "次日"
+    override fun routeApprox(from: String, to: String) = "该日期暂无排班数据，已按最近航线填入 $from → $to，请核对"
+    override val photosTitle = "照片"
+    override val photosSubtitle = "机场、车站随手拍"
+    override val addPhoto = "添加照片"
+    override val photosLocalOnly = "照片只保存在本机，不会上传，也不进云同步与备份"
+    override fun photoCount(count: Int) = "$count 张"
+    override val photoView = "查看照片"
     override fun stopPickerTitle(no: String) = "$no 经停站"
     override fun stopPickerHint(count: Int) = "先点上车站，再点下车站 · 共 $count 站"
     override val boardHere = "上车"
@@ -262,7 +300,7 @@ object ZhStrings : Strings {
     override val mapEmpty = "还没有行程轨迹\n记录后这里会画出你的足迹"
 
     override val meTitle = "我的"
-    override val meSubtitle = "关于这个应用与它的作者"
+    override val meSubtitle = "关于这个应用与它的两位作者"
     override val appName = "行程足迹"
     override val mitLicense = "MIT 开源许可"
     override val hasUpdate = "有新版本"
@@ -274,7 +312,10 @@ object ZhStrings : Strings {
     override fun notChecked(version: String) = "v$version · 尚未检查"
     override val viewUpdate = "查看更新"
     override val checkUpdate = "检查更新"
-    override val developerRole = "独立开发者 · Android / Kotlin"
+    override val developerRole = "开发 · Android / Kotlin"
+    override val designRole = "UI 设计 · 界面与视觉"
+    override val authorsTitle = "作者"
+    override val openProfile = "打开主页"
     override val repoTitle = "GitHub 仓库"
     override val feedbackTitle = "问题反馈"
     override val feedbackSubtitle = "提交 Issue 告诉我哪里不好用"
@@ -286,7 +327,7 @@ object ZhStrings : Strings {
     override val licenseTitle = "开源许可"
     override val changelogTitle = "版本更新日志"
     override val changelogSubtitle = "查看历史版本"
-    override val copyright = "© 2026 行程足迹 · 用 Kotlin 与 Jetpack Compose 写成"
+    override val copyright = "© 2026 行程足迹 · 设计 15018159913-hash · 开发 xiaomingtx2012"
     override val language = "语言"
     override val languageSubtitle = "简体中文"
     override val languageTitle = "选择语言"
@@ -370,7 +411,19 @@ object ZhStrings : Strings {
     override val shareTitle = "我的行程足迹"
     override fun shareSummary(count: Int, flights: Int, trains: Int, km: String) =
         "$count 段行程 · $flights 次飞行 · $trains 次火车 · $km 公里"
+    override fun shareCounts(count: Int, flights: Int, trains: Int) =
+        "$count 段行程 · $flights 次飞行 · $trains 次火车"
     override val shareFooter = "来自「行程足迹」App"
+    override val shareSheetTitle = "分享卡片"
+    override val shareStyleLabel = "样式"
+    override val shareStyleHint = "挑一个顺眼的样式，再分享出去"
+    override val styleOcean = "深蓝航线"
+    override val styleMidnight = "午夜金线"
+    override val stylePaper = "纸白极简"
+    override val styleSunset = "日落暖霞"
+    override val shareAction = "分享"
+    override val generating = "正在生成…"
+    override val photoBackupNote = "照片不参与备份：它们只留在你手机里，换设备需要重新添加"
 }
 
 object EnStrings : Strings {
@@ -423,6 +476,18 @@ object EnStrings : Strings {
     override val noteLabel = "Note"
     override val noteHint = "Optional, e.g. seat or travel companions"
     override val formTip = "Tip: for trains, load the stops first, then pick where you boarded and alighted."
+    override val departTimeLabel = "Departure time"
+    override val arriveTimeLabel = "Arrival time"
+    override val timeHint = "Optional, precise to the minute"
+    override val timePick = "Pick a time"
+    override val nextDay = "next day"
+    override fun routeApprox(from: String, to: String) = "No schedule for that date — filled in the most recent route $from → $to, please check it"
+    override val photosTitle = "Photos"
+    override val photosSubtitle = "Snapshots of airports and stations"
+    override val addPhoto = "Add photos"
+    override val photosLocalOnly = "Photos stay on this device. They are never uploaded, synced or backed up."
+    override fun photoCount(count: Int) = "$count photos"
+    override val photoView = "View photo"
     override fun stopPickerTitle(no: String) = "$no stops"
     override fun stopPickerHint(count: Int) = "Tap the boarding stop, then the alighting stop · $count stops"
     override val boardHere = "Board"
@@ -440,7 +505,7 @@ object EnStrings : Strings {
     override val mapEmpty = "No routes yet.\nYour footprints will appear here once you log a trip."
 
     override val meTitle = "Me"
-    override val meSubtitle = "About this app and its author"
+    override val meSubtitle = "About this app and its two authors"
     override val appName = "Travel Journal"
     override val mitLicense = "MIT licensed"
     override val hasUpdate = "Update"
@@ -452,7 +517,10 @@ object EnStrings : Strings {
     override fun notChecked(version: String) = "v$version · not checked"
     override val viewUpdate = "View update"
     override val checkUpdate = "Check for updates"
-    override val developerRole = "Indie developer · Android / Kotlin"
+    override val developerRole = "Development · Android / Kotlin"
+    override val designRole = "UI design · interface & visuals"
+    override val authorsTitle = "Authors"
+    override val openProfile = "Open profile"
     override val repoTitle = "GitHub repository"
     override val feedbackTitle = "Feedback"
     override val feedbackSubtitle = "Open an issue and tell me what isn't working"
@@ -464,7 +532,7 @@ object EnStrings : Strings {
     override val licenseTitle = "Open-source license"
     override val changelogTitle = "Release notes"
     override val changelogSubtitle = "Browse past releases"
-    override val copyright = "© 2026 Travel Journal · Built with Kotlin & Jetpack Compose"
+    override val copyright = "© 2026 Travel Journal · Design 15018159913-hash · Code xiaomingtx2012"
     override val language = "Language"
     override val languageSubtitle = "English"
     override val languageTitle = "Choose language"
@@ -548,7 +616,19 @@ object EnStrings : Strings {
     override val shareTitle = "My travel footprints"
     override fun shareSummary(count: Int, flights: Int, trains: Int, km: String) =
         "$count trips · $flights flights · $trains trains · $km km"
+    override fun shareCounts(count: Int, flights: Int, trains: Int) =
+        "$count trips · $flights flights · $trains trains"
     override val shareFooter = "From the Travel Journal app"
+    override val shareSheetTitle = "Share card"
+    override val shareStyleLabel = "Style"
+    override val shareStyleHint = "Pick a look you like, then share it"
+    override val styleOcean = "Ocean route"
+    override val styleMidnight = "Midnight gold"
+    override val stylePaper = "Paper white"
+    override val styleSunset = "Sunset glow"
+    override val shareAction = "Share"
+    override val generating = "Rendering…"
+    override val photoBackupNote = "Photos aren't backed up — they live only on this phone, so you'll need to add them again on a new device"
 }
 
 val LocalStrings = staticCompositionLocalOf<Strings> { ZhStrings }

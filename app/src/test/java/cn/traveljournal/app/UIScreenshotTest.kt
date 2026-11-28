@@ -11,7 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cash.paparazzi.DeviceConfig
@@ -38,11 +40,14 @@ class UIScreenshotTest {
 
     private val trips = listOf(
         TripEntity("1", "flight", "MU5103", "上海虹桥国际机场", 31.1979, 121.3363,
-            "北京首都国际机场", 40.0801, 116.5846, "2026-11-20", "37A 靠窗"),
+            "北京首都国际机场", 40.0801, 116.5846, "2026-11-20", "37A 靠窗",
+            departTime = "08:25", arriveTime = "10:40", fromTerminal = "2", toTerminal = "3"),
         TripEntity("2", "train", "G1", "北京南站", 39.865, 116.3789,
-            "南京南站", 31.9695, 118.7975, "2026-11-18", "商务座"),
+            "南京南站", 31.9695, 118.7975, "2026-11-18", "商务座",
+            departTime = "09:00", arriveTime = "12:38"),
         TripEntity("3", "train", "G123", "北京朝阳站", 39.9485, 116.4979,
-            "哈尔滨西站", 45.7055, 126.569, "2026-10-02", "")
+            "哈尔滨西站", 45.7055, 126.569, "2026-10-02", "",
+            departTime = "23:45", arriveTime = "06:12", arriveDayOffset = 1)
     )
 
     @Test
@@ -141,6 +146,125 @@ class UIScreenshotTest {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun formExtrasBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                val s = cn.traveljournal.app.ui.i18n.ZhStrings
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LiquidTitle(s.recordJourney, s.lookupHint)
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                GlassTextField("2026-11-20", {}, s.dateLabel, "2026-11-28")
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    TimeField(s.departTimeLabel, "08:25", Modifier.weight(1f)) {}
+                                    TimeField(s.arriveTimeLabel, "10:40", Modifier.weight(1f)) {}
+                                }
+                                Text("T2 → T3   ·   次日 +1", fontSize = 11.5.sp, color = Color.Gray)
+                            }
+                        }
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(s.photosTitle, fontSize = 15.sp,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(s.photosSubtitle, fontSize = 11.5.sp, color = Color.Gray)
+                                    }
+                                    Text(s.photoCount(3), fontSize = 11.5.sp, color = Color.Gray)
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    repeat(3) { PhotoThumb(path = "/nonexistent/photo$it.jpg", size = 78.dp, onOpen = {}) }
+                                    androidx.compose.foundation.layout.Box(
+                                        Modifier.size(78.dp)
+                                            .clip(cn.traveljournal.app.ui.glass.SquircleShape(16.dp))
+                                            .background(Color(0x1A2F95FF)),
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("＋", color = Color(0xFF2F95FF)) }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Text(s.photosLocalOnly, fontSize = 11.sp, color = Color.Gray)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun shareStylesBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                val s = cn.traveljournal.app.ui.i18n.ZhStrings
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp)) {
+                                Text(s.shareSheetTitle, fontSize = 17.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                Spacer(Modifier.height(2.dp))
+                                Text(s.shareStyleHint, fontSize = 11.5.sp, color = Color.Gray)
+                                Spacer(Modifier.height(14.dp))
+                                ShareStyleRow(current = ShareStyle.MIDNIGHT, onPick = {})
+                                Spacer(Modifier.height(16.dp))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    GlassButton(s.cancel, onClick = {}, modifier = Modifier.weight(1f))
+                                    GlassButton(s.shareAction, onClick = {},
+                                        modifier = Modifier.weight(1.3f), accent = true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun sharePosterOcean() = posterBoard(ShareStyle.OCEAN)
+
+    @Test
+    fun sharePosterMidnight() = posterBoard(ShareStyle.MIDNIGHT)
+
+    @Test
+    fun sharePosterPaper() = posterBoard(ShareStyle.PAPER)
+
+    @Test
+    fun sharePosterSunset() = posterBoard(ShareStyle.SUNSET)
+
+    private fun posterBoard(style: ShareStyle) {
+        paparazzi.snapshot {
+            val bmp = runCatching {
+                ShareCard.render(paparazzi.context, trips, cn.traveljournal.app.ui.i18n.ZhStrings, style, 0.62f)
+            }.getOrNull()
+            bmp?.let {
+                runCatching {
+                    java.io.FileOutputStream("/tmp/poster_${style.name}.png").use { out ->
+                        it.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxSize().background(Color(0xFF0B0E13)), contentAlignment = Alignment.Center) {
+                if (bmp != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxWidth().padding(10.dp)
+                    )
+                } else {
+                    Text("render failed", color = Color.Red)
                 }
             }
         }

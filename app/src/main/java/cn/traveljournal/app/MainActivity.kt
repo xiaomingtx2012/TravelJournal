@@ -103,6 +103,8 @@ private fun MainShell(
     // 每天首次启动静默备份一次（需用户开启自动备份）
     val ctx = LocalContext.current
     LaunchedEffect(Unit) {
+        // 取消新建、异常退出留下的照片，启动时清一次
+        repo.pruneOrphanPhotos()
         if (!WebDavStore.isAutoDaily(ctx)) return@LaunchedEffect
         val cfg = WebDavStore.load(ctx)
         if (!cfg.isReady) return@LaunchedEffect
