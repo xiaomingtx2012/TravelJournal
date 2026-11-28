@@ -1,0 +1,139 @@
+package cn.traveljournal.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.traveljournal.app.data.TripRepository
+import cn.traveljournal.app.ui.*
+import cn.traveljournal.app.ui.glass.AuroraBackground
+import cn.traveljournal.app.ui.glass.liquidGlass
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val repo = TripRepository(applicationContext)
+        setContent {
+            AppTheme {
+                var tab by remember { mutableStateOf(0) }
+                var editing by remember { mutableStateOf<String?>(null) }
+                var showEditor by remember { mutableStateOf(false) }
+
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    if (showEditor) {
+                        TripEditScreen(
+                            repo = repo, tripId = editing,
+                            onDone = { showEditor = false; editing = null }
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize()) {
+                            when (tab) {
+                                0 -> TripListScreen(
+                                    repo = repo,
+                                    onAdd = { editing = null; showEditor = true },
+                                    onEdit = { editing = it; showEditor = true }
+                                )
+                                else -> OverviewScreen(repo = repo)
+                            }
+                            GlassTabBar(
+                                selected = tab,
+                                onSelect = { tab = it },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(bottom = 10.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 悬浮液态玻璃标签栏，指示器胶囊平滑滑动 */
+@Composable
+fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val tabs = listOf("我的行程" to Icons.Default.List, "足迹总览" to Icons.Default.Place)
+    BoxWithConstraints(
+        modifier
+            .width(260.dp)
+            .height(62.dp)
+            .liquidGlass(RoundedCornerShape(31.dp), elevation = 22.dp)
+    ) {
+        val itemW = maxWidth / tabs.size
+        val indicatorX by animateDpAsState(
+            targetValue = itemW * selected,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+            label = "indicator"
+        )
+        // 选中胶囊（实心蓝渐变 + 高光边，模拟玻璃内胆）
+        val primary = MaterialTheme.colorScheme.primary
+        Box(
+            Modifier
+                .offset(x = indicatorX)
+                .width(itemW)
+                .fillMaxHeight()
+                .padding(7.dp)
+                .shadow(12.dp, RoundedCornerShape(24.dp),
+                    ambientColor = primary.copy(alpha = 0.35f),
+                    spotColor = primary.copy(alpha = 0.4f))
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF2F95FF), primary)))
+                .border(1.dp, Brush.verticalGradient(listOf(
+                    Color.White.copy(alpha = 0.6f), Color.Transparent, Color.White.copy(alpha = 0.18f))),
+                    RoundedCornerShape(24.dp))
+        )
+        Row(Modifier.fillMaxSize()) {
+            tabs.forEachIndexed { i, (label, icon) ->
+                val active = selected == i
+                val contentColor by animateColorAsState(
+                    if (active) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    label = "c"
+                )
+                val interaction = remember { MutableInteractionSource() }
+                Column(
+                    Modifier
+                        .width(itemW)
+                        .fillMaxHeight()
+                        .clickable(interactionSource = interaction, indication = null) { onSelect(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(icon, label, tint = contentColor, modifier = Modifier.size(21.dp))
+                    Spacer(Modifier.height(3.dp))
+                    Text(label, color = contentColor, fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+                }
+            }
+        }
+    }
+}

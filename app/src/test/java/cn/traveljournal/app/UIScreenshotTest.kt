@@ -1,0 +1,142 @@
+package cn.traveljournal.app
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import cn.traveljournal.app.data.local.TripEntity
+import cn.traveljournal.app.ui.*
+import cn.traveljournal.app.ui.glass.*
+import org.junit.Rule
+import org.junit.Test
+
+class UIScreenshotTest {
+
+    @get:Rule
+    val paparazzi = Paparazzi(
+        deviceConfig = DeviceConfig.PIXEL_6,
+        theme = "android:Theme.Material.Light.NoActionBar",
+        showSystemUi = false
+    )
+
+    private val trips = listOf(
+        TripEntity("1", "flight", "MU5103", "上海虹桥国际机场", 31.1979, 121.3363,
+            "北京首都国际机场", 40.0801, 116.5846, "2026-11-20", "37A 靠窗"),
+        TripEntity("2", "train", "G1", "北京南站", 39.865, 116.3789,
+            "南京南站", 31.9695, 118.7975, "2026-11-18", "商务座"),
+        TripEntity("3", "train", "G123", "北京朝阳站", 39.9485, 116.4979,
+            "哈尔滨西站", 45.7055, 126.569, "2026-10-02", "")
+    )
+
+    @Test
+    fun styleBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 14.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LiquidTitle("我的行程", "共 3 段 · 约 2,486 公里")
+                            Spacer(Modifier.weight(1f))
+                            GlassIconButton(Icons.Default.Share, "分享") {}
+                            Spacer(Modifier.width(10.dp))
+                            GlassIconButton(Icons.Default.Refresh, "同步") {}
+                        }
+                        Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            trips.forEach { TripGlassCard(it, onClick = {}, onDelete = {}) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                GlassButton("查询经停站", onClick = {}, icon = Icons.Default.Search,
+                                    modifier = Modifier.weight(1f))
+                                GlassButton("保存", onClick = {}, accent = true, modifier = Modifier.weight(1f))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlassTag("🚄  火车", true) {}
+                                GlassTag("✈️  航班", false) {}
+                            }
+                        }
+                    }
+                    GlassTabBar(selected = 0, onSelect = {}, modifier = Modifier
+                        .align(Alignment.BottomCenter).padding(bottom = 24.dp))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun statsBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp)) {
+                        LiquidTitle("足迹总览", "12 座城市 · 8,640 公里轨迹")
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            StatChip("✈️", "航班", "8", Modifier.weight(1f))
+                            StatChip("🚄", "火车", "14", Modifier.weight(1f))
+                            StatChip("📍", "城市", "12", Modifier.weight(1f))
+                            StatChip("🛣️", "里程", "8640", Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        GlassCard(Modifier.fillMaxWidth().height(360.dp)) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("[ 地图区域 ]", color = Color.DarkGray, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun formBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GlassIconButton(Icons.Default.Share, "返回") {}
+                            Spacer(Modifier.width(12.dp))
+                            Text("新行程", fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Spacer(Modifier.weight(1f))
+                            GlassButton("保存", onClick = {}, accent = true)
+                        }
+                        LiquidTitle("记录一段旅程", "输入航班号/车次可联网自动识别")
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    GlassTag("🚄  火车", true) {}
+                                    GlassTag("✈️  航班", false) {}
+                                }
+                                GlassTextField("G1", {}, "车次", "如 G1")
+                                GlassButton("查询全部经停站", onClick = {}, icon = Icons.Default.Search,
+                                    modifier = Modifier.fillMaxWidth())
+                                GlassTextField("2026-11-28", {}, "日期", "2026-11-28")
+                                GlassTextField("北京南站", {}, "出发车站", "输入关键词联网搜索")
+                                GlassTextField("", {}, "到达车站", "输入关键词联网搜索")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,168 @@
+package cn.traveljournal.app.ui
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import cn.traveljournal.app.data.TripRepository
+import cn.traveljournal.app.data.distanceKm
+import cn.traveljournal.app.data.local.TripEntity
+import cn.traveljournal.app.ui.glass.GlassCard
+import cn.traveljournal.app.ui.glass.LiquidTitle
+import cn.traveljournal.app.ui.glass.SquircleShape
+import cn.traveljournal.app.ui.glass.liquidGlass
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+
+@Composable
+fun OverviewScreen(repo: TripRepository) {
+    val trips by repo.trips.collectAsState(initial = emptyList())
+    val flights = trips.count { it.type == "flight" }
+    val trains = trips.count { it.type == "train" }
+    val cities = trips.flatMap { listOf(it.fromName, it.toName) }
+        .map { it.replace(Regex("(国际机场|机场|站)$"), "") }.toSet().size
+    val totalKm = trips.sumOf { distanceKm(it.fromLat, it.fromLng, it.toLat, it.toLng) }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            LiquidTitle("足迹总览", "$cities 座城市 · ${"%.0f".format(totalKm)} 公里轨迹")
+            Spacer(Modifier.weight(1f))
+        }
+
+        // 统计小卡
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            StatChip("✈️", "航班", "$flights", Modifier.weight(1f))
+            StatChip("🚄", "火车", "$trains", Modifier.weight(1f))
+            StatChip("📍", "城市", "$cities", Modifier.weight(1f))
+            StatChip("🛣️", "里程", "${"%.0f".format(totalKm)}", Modifier.weight(1f))
+        }
+
+        // 地图玻璃容器
+        GlassCard(
+            Modifier.fillMaxWidth().weight(1f).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 108.dp),
+            shape = SquircleShape(32.dp), elevation = 20.dp
+        ) {
+            Box(Modifier.fillMaxSize().padding(6.dp).clip(SquircleShape(26.dp))) {
+                OsmMapView(trips)
+                // 地图顶部的柔光蒙层，让玻璃质感更连贯
+                Box(
+                    Modifier.fillMaxWidth().height(70.dp).align(Alignment.TopCenter)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.06f), Color.Transparent)
+                            )
+                        )
+                )
+                if (trips.isEmpty()) {
+                    Box(
+                        Modifier.align(Alignment.Center).padding(20.dp)
+                            .liquidGlass(SquircleShape(22.dp), elevation = 12.dp)
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                    ) {
+                        Text("还没有行程轨迹\n记录后这里会画出你的足迹",
+                            fontSize = 13.sp, lineHeight = 19.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.7f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatChip(emoji: String, label: String, value: String, modifier: Modifier = Modifier) {
+    GlassCard(modifier, shape = SquircleShape(18.dp), elevation = 10.dp) {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("$emoji $value", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.4).sp)
+            Text(label, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f))
+        }
+    }
+}
+
+@Composable
+private fun OsmMapView(trips: List<TripEntity>) {
+    val ctx = LocalContext.current
+    val mapView = remember {
+        Configuration.getInstance().load(ctx, ctx.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
+        Configuration.getInstance().userAgentValue = ctx.packageName
+        MapView(ctx).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(4.5)
+            controller.setCenter(GeoPoint(35.0, 105.0))
+        }
+    }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); mapView.onDetach() }
+    }
+
+    AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize()) { mv ->
+        mv.overlays.clear()
+        val points = mutableListOf<GeoPoint>()
+        trips.forEach { t ->
+            val from = GeoPoint(t.fromLat, t.fromLng)
+            val to = GeoPoint(t.toLat, t.toLng)
+            points += from; points += to
+            mv.overlays += Marker(mv).apply {
+                position = from; title = t.fromName
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            }
+            mv.overlays += Marker(mv).apply {
+                position = to; title = t.toName
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            }
+            mv.overlays += Polyline(mv).apply {
+                setPoints(listOf(from, to))
+                outlinePaint.color =
+                    if (t.type == "flight") 0xFF0A84FF.toInt() else 0xFF30B85C.toInt()
+                outlinePaint.strokeWidth = 8f
+            }
+        }
+        if (points.isNotEmpty()) {
+            mv.post {
+                runCatching { mv.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), false, 120) }
+            }
+        }
+        mv.invalidate()
+    }
+}

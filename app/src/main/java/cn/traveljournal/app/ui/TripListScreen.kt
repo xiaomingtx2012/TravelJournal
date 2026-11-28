@@ -1,0 +1,213 @@
+package cn.traveljournal.app.ui
+
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import cn.traveljournal.app.data.TripRepository
+import cn.traveljournal.app.data.distanceKm
+import cn.traveljournal.app.data.local.TripEntity
+import cn.traveljournal.app.ui.glass.*
+import cn.traveljournal.app.ui.glass.SquircleShape
+import kotlinx.coroutines.launch
+
+@Composable
+fun TripListScreen(
+    repo: TripRepository,
+    onAdd: () -> Unit, onEdit: (String) -> Unit
+) {
+    val trips by repo.trips.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var syncing by remember { mutableStateOf(false) }
+    val totalKm = trips.sumOf { distanceKm(it.fromLat, it.fromLng, it.toLat, it.toLng) }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            // 顶部标题栏
+            Row(
+                Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 14.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LiquidTitle(
+                    "我的行程",
+                    if (trips.isEmpty()) "记录你的每一次出发"
+                    else "共 ${trips.size} 段 · 约 ${"%.0f".format(totalKm)} 公里"
+                )
+                Spacer(Modifier.weight(1f))
+                GlassIconButton(Icons.Default.Share, "分享卡片") {
+                    scope.launch {
+                        try {
+                            val file = ShareCard.create(ctx, trips)
+                            val uri = FileProvider.getUriForFile(ctx, "cn.traveljournal.app.fileprovider", file)
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            ctx.startActivity(Intent.createChooser(intent, "分享我的足迹"))
+                        } catch (e: Exception) {
+                            Toast.makeText(ctx, "生成分享卡片失败", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                GlassIconButton(Icons.Default.Refresh, "云同步", enabled = !syncing) {
+                    scope.launch {
+                        syncing = true
+                        repo.sync()
+                            .onSuccess { Toast.makeText(ctx, "已同步 $it 条行程", Toast.LENGTH_SHORT).show() }
+                            .onFailure { Toast.makeText(ctx, "同步失败：${it.message}", Toast.LENGTH_SHORT).show() }
+                        syncing = false
+                    }
+                }
+            }
+
+            if (trips.isEmpty()) {
+                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(30.dp)) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 44.dp, horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                Modifier.size(64.dp).clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(IOSBlue.copy(0.9f), Color(0xFF7B61FF)))),
+                                contentAlignment = Alignment.Center
+                            ) { Icon(Icons.Default.Send, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
+                            Spacer(Modifier.height(16.dp))
+                            Text("还没有行程", fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("点右下角 + 记录第一趟旅程\n输入航班号或车次可自动识别路线",
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.55f),
+                                lineHeight = 20.sp)
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 190.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(trips, key = { it.id }) { t ->
+                        TripGlassCard(t, onClick = { onEdit(t.id) }, onDelete = {
+                            scope.launch { repo.delete(t.id) }
+                        })
+                    }
+                }
+            }
+        }
+
+        // 悬浮新增按钮
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        val scale by animateFloatAsState(if (pressed) 0.92f else 1f, spring(600f), label = "fab")
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 22.dp, bottom = 88.dp)
+                .size(58.dp)
+                .graphicsLayerScale(scale)
+                .shadow(20.dp, CircleShape,
+                    ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF3A9DFF), MaterialTheme.colorScheme.primary)))
+                .border(1.dp, Brush.verticalGradient(listOf(
+                    Color.White.copy(alpha = 0.6f), Color.Transparent)),
+                    CircleShape)
+                .padding(6.dp)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent)))
+                .clickable(interactionSource = interaction, indication = null) { onAdd() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Add, "添加行程", tint = Color.White, modifier = Modifier.size(27.dp))
+        }
+    }
+}
+
+@Composable
+fun TripGlassCard(t: TripEntity, onClick: () -> Unit, onDelete: () -> Unit) {
+    val km = distanceKm(t.fromLat, t.fromLng, t.toLat, t.toLng)
+    val isFlight = t.type == "flight"
+    val accent = if (isFlight) IOSBlue else IOSGreen
+    GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp), elevation = 14.dp, onClick = onClick) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 图标徽章
+            Box(
+                Modifier.size(46.dp).clip(SquircleShape(14.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(0.95f), accent.copy(0.65f)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (isFlight) Icons.Default.Send else Icons.Default.Star,
+                    null, tint = Color.White, modifier = Modifier.size(21.dp)
+                )
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${t.fromName} → ${t.toName}",
+                    fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    listOf(
+                        t.date,
+                        t.number.ifBlank { if (isFlight) "航班" else "车次" },
+                        "${"%.0f".format(km)} km"
+                    ).joinToString("  ·  "),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f)
+                )
+                if (t.note.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(t.note, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.42f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).clickable { onDelete() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Delete, "删除", tint = MaterialTheme.colorScheme.onSurface.copy(0.35f),
+                    modifier = Modifier.size(17.dp))
+            }
+        }
+    }
+}

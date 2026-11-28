@@ -1,0 +1,111 @@
+# 行程足迹 · TravelJournal
+
+> 把每一次出发，都收进一张地图。
+
+一款记录航班与火车行程的 Android 应用。输入航班号或车次即可联网自动识别航线，所有旅程在真实地图上连成你的足迹。
+
+<p align="left">
+  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?logo=kotlin&logoColor=white">
+  <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-BOM%202024.06-4285F4?logo=jetpackcompose&logoColor=white">
+  <img alt="minSdk" src="https://img.shields.io/badge/minSdk-24%20(Android%207.0)-3DDC84?logo=android&logoColor=white">
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-blue">
+</p>
+
+## 界面预览
+
+<p align="left">
+  <img src="docs/screenshots/list.png" width="30%" alt="行程列表">
+  <img src="docs/screenshots/overview.png" width="30%" alt="足迹总览">
+  <img src="docs/screenshots/form.png" width="30%" alt="添加行程">
+</p>
+
+界面采用 iOS 26 液态玻璃（Liquid Glass）风格：7 层玻璃叠加（通透渐变、镜面高光、底部收暗、边缘折射、磨砂颗粒、顶边锐光线、反射层）、自研超椭圆连续圆角，以及背景蓝/紫/薄荷/暖橙四色径向光晕。
+
+## 功能
+
+- **航班 / 火车双模式记录** —— 航班号或车次、日期、备注，左滑删除、点击编辑
+- **联网自动识别航线** —— 输入航班号（如 MU5103）或车次（如 G1），出发地和目的地自动填好
+- **高铁按实际区间记录** —— 列出车次全部经停站（含到发时刻），自选上车站与下车站
+- **足迹总览** —— OpenStreetMap 真实底图上绘制航班线与铁路线，统计行程段数、城市数、总里程
+- **云端同步** —— 免注册，按设备 ID 双向合并，换手机不丢数据
+- **足迹分享卡片** —— 一键生成渐变海报（轨迹弧线 + 最近行程），可保存分享
+- **完全离线可用** —— Room 本地数据库，断网照常记录查看
+- **深色模式** —— 黑玻璃质感自动适配系统主题
+
+## 技术栈
+
+| 层次 | 选型 |
+|---|---|
+| 语言 / UI | Kotlin + Jetpack Compose（Material 3） |
+| 本地存储 | Room 2.6.1（KSP 注解处理） |
+| 网络 | Retrofit 2.11 + OkHttp 4.12 + Gson |
+| 地图 | osmdroid 6.1.18（OpenStreetMap，免 API Key） |
+| 导航 | navigation-compose |
+| UI 快照测试 | Paparazzi 1.3.4 |
+
+工程结构：
+
+```
+app/src/main/java/cn/traveljournal/app/
+├── MainActivity.kt              主框架 + 玻璃标签栏 + 路由
+├── data/
+│   ├── local/                   Room 实体、DAO、数据库
+│   ├── remote/                  Retrofit 接口定义
+│   └── TripRepository.kt        仓库层（本地 + 云端）
+└── ui/
+    ├── Theme.kt                 主题与配色
+    ├── TripListScreen.kt        行程列表
+    ├── TripEditScreen.kt        新增/编辑 + 经停站选择器
+    ├── OverviewScreen.kt        地图总览
+    ├── ShareCard.kt             分享卡片绘制
+    └── glass/Glass.kt           液态玻璃组件库
+```
+
+## 构建
+
+环境要求：JDK 17+、Android SDK Platform 34、Build-Tools 34.0.0。
+
+```bash
+# 1. 指定 SDK 路径（或直接用 Android Studio 打开，会自动生成）
+echo "sdk.dir=/your/path/to/android-sdk" > local.properties
+
+# 2. 编译 Debug 包
+./gradlew :app:assembleDebug
+# 产物：app/build/outputs/apk/debug/app-debug.apk
+
+# 3. 重新生成 UI 预览截图（Paparazzi）
+./gradlew :app:recordPaparazziDebug
+# 产物：app/src/test/snapshots/images/
+```
+
+用 Android Studio 打开：`File → Open` 选择项目根目录，等待 Gradle Sync 完成后直接运行。
+
+## 后端服务
+
+联网功能依赖同仓库配套的 Node.js 服务，提供三个接口：
+
+| 接口 | 用途 |
+|---|---|
+| `GET /api/places?q=&type=` | 机场/车站关键词搜索（内置 50+ 机场、100+ 车站） |
+| `GET /api/flight/search?no=` | 航班号查航线（数据源 adsbdb） |
+| `GET /api/train/stops?no=&date=` | 车次全部经停站（数据源 12306，小站坐标经 OSM 地理编码补全并缓存） |
+| `GET /api/sync` / `POST /api/sync` | 行程云端同步 |
+
+服务地址在 `app/build.gradle.kts` 中配置：
+
+```kotlin
+buildConfigField("String", "API_BASE_URL", "\"https://your-server.example.com/\"")
+buildConfigField("String", "API_SHARE_CODE", "\"YOUR_SHARE_CODE\"")
+```
+
+> 仓库默认指向作者自建的演示服务，仅用于体验。长期使用请自建部署：`npm install && PORT=8080 node server.js`。
+
+## 说明
+
+- 航班号查询返回的是该航班号**近期实际执飞航线**，换季后航线可能变化，历史行程请手动核对
+- 车站/机场坐标为公开数据，地图落点可能有数百米偏差，不影响整体轨迹
+- 云端同步仅以随机设备 ID 标识，不收集任何个人身份信息
+
+## License
+
+[MIT](LICENSE)
