@@ -106,7 +106,16 @@ object UpdateChecker {
             val y = pb.getOrElse(i) { 0 }
             if (x != y) return x.compareTo(y)
         }
+        // 主版本号相同：正式版高于同名预发布版（2.1.1 > 2.1.1-beta）
+        val preA = isPrerelease(a)
+        val preB = isPrerelease(b)
+        if (preA != preB) return if (preA) -1 else 1
         return 0
+    }
+
+    private fun isPrerelease(v: String): Boolean {
+        val s = v.lowercase()
+        return s.contains("-alpha") || s.contains("-beta") || s.contains("-rc") || s.contains("beta")
     }
 
     val cacheExpired: (Long, Long) -> Boolean = { last, now -> now - last > CACHE_MS }
