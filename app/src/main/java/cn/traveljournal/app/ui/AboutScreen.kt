@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -27,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import cn.traveljournal.app.BuildConfig
+import cn.traveljournal.app.data.GlassLevel
+import cn.traveljournal.app.data.PerfProfile
 import cn.traveljournal.app.data.Prefs
 import cn.traveljournal.app.data.remote.UpdateChecker
 import cn.traveljournal.app.ui.glass.*
@@ -47,9 +50,12 @@ fun AboutScreen(
     onOpenAgreement: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     language: AppLanguage = AppLanguage.ZH,
-    onLanguageChange: (AppLanguage) -> Unit = {}
+    onLanguageChange: (AppLanguage) -> Unit = {},
+    onLevelChange: (GlassLevel) -> Unit = {},
+    onRerunPerf: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
+    val level = LocalGlassLevel.current
     val scope = rememberCoroutineScope()
     val s = LocalStrings.current
     val textColor = MaterialTheme.colorScheme.onSurface
@@ -61,6 +67,7 @@ fun AboutScreen(
     var failed by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
+    var showLevel by remember { mutableStateOf(false) }
 
     fun openUrl(url: String) {
         runCatching {
@@ -235,6 +242,17 @@ fun AboutScreen(
         GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp)) {
             Column(Modifier.padding(vertical = 6.dp)) {
                 MenuRow(
+                    s.perfSettingTitle,
+                    s.perfSettingSubtitle(
+                        when (level) {
+                            GlassLevel.RICH -> s.perfRich
+                            GlassLevel.BALANCED -> s.perfBalanced
+                            GlassLevel.SMOOTH -> s.perfSmooth
+                        }
+                    )
+                ) { showLevel = true }
+                Divider()
+                MenuRow(
                     s.language,
                     if (language == AppLanguage.EN) s.languageEn else s.languageZh
                 ) { showLanguage = true }
@@ -262,6 +280,19 @@ fun AboutScreen(
             )
         }
         Spacer(Modifier.height(110.dp))
+    }
+
+    if (showLevel) {
+        LevelDialog(
+            current = level,
+            onPick = {
+                PerfProfile.setLevel(ctx, it)
+                onLevelChange(it)
+                showLevel = false
+            },
+            onRerun = { showLevel = false; onRerunPerf() },
+            onDismiss = { showLevel = false }
+        )
     }
 
     if (showLanguage) {
@@ -573,6 +604,79 @@ private fun ReleaseNotes(notes: String) {
         } else {
             Text(text, fontSize = 12.5.sp, lineHeight = 20.sp,
                 color = textColor.copy(alpha = 0.68f))
+        }
+    }
+}
+
+/** 画质档位选择：与首启自检用同一套文案，确保两处说法一致 */
+@Composable
+internal fun LevelDialog(
+    current: GlassLevel,
+    onPick: (GlassLevel) -> Unit,
+    onRerun: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        PopupEnter {
+            GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(28.dp), elevation = 26.dp) {
+                LevelDialogContent(current, onPick, onRerun, onDismiss)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LevelDialogContent(
+    current: GlassLevel,
+    onPick: (GlassLevel) -> Unit,
+    onRerun: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val s = LocalStrings.current
+    val textColor = MaterialTheme.colorScheme.onSurface
+    Column(Modifier.padding(20.dp)) {
+        Text(s.perfSettingTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textColor)
+        Spacer(Modifier.height(12.dp))
+        LevelRow(s.perfRich, s.perfRichDesc, current == GlassLevel.RICH) { onPick(GlassLevel.RICH) }
+        Spacer(Modifier.height(8.dp))
+        LevelRow(s.perfBalanced, s.perfBalancedDesc, current == GlassLevel.BALANCED) { onPick(GlassLevel.BALANCED) }
+        Spacer(Modifier.height(8.dp))
+        LevelRow(s.perfSmooth, s.perfSmoothDesc, current == GlassLevel.SMOOTH) { onPick(GlassLevel.SMOOTH) }
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+                .clickable { onRerun() }.padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(s.perfRerun, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.height(4.dp))
+        GlassButton(s.cancel, onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun LevelRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    val textColor = MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(SquircleShape(16.dp))
+            .background(if (selected) primary.copy(alpha = 0.14f) else textColor.copy(alpha = 0.04f))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Medium,
+                color = if (selected) primary else textColor.copy(alpha = 0.9f))
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, fontSize = 11.sp, lineHeight = 16.sp, color = textColor.copy(alpha = 0.45f))
+        }
+        if (selected) {
+            Icon(Icons.Default.Check, null, tint = primary, modifier = Modifier.size(19.dp))
         }
     }
 }

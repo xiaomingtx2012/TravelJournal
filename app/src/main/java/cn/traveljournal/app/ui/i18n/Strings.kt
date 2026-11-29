@@ -219,6 +219,31 @@ interface Strings {
     val shareAction: String
     val generating: String
     val photoBackupNote: String
+
+    // 性能自检与画质档位
+    val perfTitle: String
+    val perfSubtitle: String
+    val perfReady: String
+    val perfRunning: String
+    val perfRunningHint: String
+    val perfIntroBody: String
+    val perfStart: String
+    val perfSkip: String
+    fun perfStats(p95: Int, jank: Int): String
+    val perfDeviceLabel: String
+    val perfChoose: String
+    val perfRich: String
+    val perfRichDesc: String
+    val perfBalanced: String
+    val perfBalancedDesc: String
+    val perfSmooth: String
+    val perfSmoothDesc: String
+    val perfRecommended: String
+    val perfConfirm: String
+    val perfChangeLater: String
+    val perfSettingTitle: String
+    fun perfSettingSubtitle(name: String): String
+    val perfRerun: String
 }
 
 object ZhStrings : Strings {
@@ -424,6 +449,31 @@ object ZhStrings : Strings {
     override val shareAction = "分享"
     override val generating = "正在生成…"
     override val photoBackupNote = "照片不参与备份：它们只留在你手机里，换设备需要重新添加"
+
+    override val perfTitle = "先测一下这台手机"
+    override val perfSubtitle = "同一个版本，在快的手机上丝滑，在慢的手机上可能一卡一卡的。花 3 秒测一下，我帮你选一档合适的。"
+    override val perfReady = "准备好就开始"
+    override val perfRunning = "正在测…"
+    override val perfRunningHint = "别划屏幕，让它自己跑完"
+    override val perfIntroBody = "测试会播放一段和平时一样的玻璃动画，并记录每一帧的耗时。结果只存在本机，不会上传。"
+    override val perfStart = "开始测试"
+    override val perfSkip = "跳过，用默认设置"
+    override fun perfStats(p95: Int, jank: Int) =
+        "95% 的帧在 ${p95}ms 内完成 · 卡顿帧 $jank%"
+    override val perfDeviceLabel = "这台设备"
+    override val perfChoose = "选择画质"
+    override val perfRich = "精致"
+    override val perfRichDesc = "完整玻璃质感：扫光、色散、更深的阴影与更长的转场"
+    override val perfBalanced = "均衡"
+    override val perfBalancedDesc = "玻璃质感与流畅度兼顾，大多数手机选这个"
+    override val perfSmooth = "流畅优先"
+    override val perfSmoothDesc = "关掉扫光、色散和缩放，转场只淡入淡出，最省性能"
+    override val perfRecommended = "推荐"
+    override val perfConfirm = "就用这档"
+    override val perfChangeLater = "之后可以在「我的 → 画质与流畅度」里随时改"
+    override val perfSettingTitle = "画质与流畅度"
+    override fun perfSettingSubtitle(name: String) = "当前：$name"
+    override val perfRerun = "重新测试"
 }
 
 object EnStrings : Strings {
@@ -629,6 +679,31 @@ object EnStrings : Strings {
     override val shareAction = "Share"
     override val generating = "Rendering…"
     override val photoBackupNote = "Photos aren't backed up — they live only on this phone, so you'll need to add them again on a new device"
+
+    override val perfTitle = "Let's size up this phone"
+    override val perfSubtitle = "Same app, but it can feel silky on a fast phone and choppy on a slow one. A 3-second test lets me pick a level that suits it."
+    override val perfReady = "Ready when you are"
+    override val perfRunning = "Measuring…"
+    override val perfRunningHint = "Keep your hands off the screen"
+    override val perfIntroBody = "The test plays the same glass animation you get in normal use and records how long each frame takes. Results stay on this device."
+    override val perfStart = "Run the test"
+    override val perfSkip = "Skip and use defaults"
+    override fun perfStats(p95: Int, jank: Int) =
+        "95% of frames finished within ${p95}ms · $jank% janky"
+    override val perfDeviceLabel = "This device"
+    override val perfChoose = "Pick a quality level"
+    override val perfRich = "Rich"
+    override val perfRichDesc = "Full glass: moving sheen, edge dispersion, deeper shadows, longer transitions"
+    override val perfBalanced = "Balanced"
+    override val perfBalancedDesc = "Good glass, good speed — the right pick for most phones"
+    override val perfSmooth = "Smooth first"
+    override val perfSmoothDesc = "No sheen, no dispersion, no scaling; transitions fade only. Cheapest to draw"
+    override val perfRecommended = "Best"
+    override val perfConfirm = "Use this level"
+    override val perfChangeLater = "You can change it later under Me → Quality & smoothness"
+    override val perfSettingTitle = "Quality & smoothness"
+    override fun perfSettingSubtitle(name: String) = "Current: $name"
+    override val perfRerun = "Run the test again"
 }
 
 val LocalStrings = staticCompositionLocalOf<Strings> { ZhStrings }

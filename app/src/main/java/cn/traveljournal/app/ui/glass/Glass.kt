@@ -1,7 +1,13 @@
 package cn.traveljournal.app.ui.glass
 
+import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -22,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -33,16 +40,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
+import cn.traveljournal.app.data.GlassLevel
+import kotlin.math.hypot
 
 /* ---------- iOS 连续圆角（squircle） ---------- */
 class SquircleShape(
@@ -76,6 +83,9 @@ fun squircle(radius: Dp = 28.dp, smoothing: Float = 0.62f): Shape = remember(rad
 
 /* ================= 液态玻璃 ================= */
 
+/** 全局画质档位：低端机把模糊、噪点、色散整体关掉，避免掉帧 */
+val LocalGlassLevel = staticCompositionLocalOf { GlassLevel.BALANCED }
+
 fun Modifier.liquidGlass(
     shape: Shape = RoundedCornerShape(28.dp),
     tint: Color = Color.White,
@@ -84,103 +94,137 @@ fun Modifier.liquidGlass(
     tintAlpha: Float = 1f,
     cornerRadiusPx: Float = 26f
 ): Modifier = composed {
+    val level = LocalGlassLevel.current
     val dark = isSystemInDarkTheme()
-    val topA = (if (dark) 0.16f else 0.34f) * strength * tintAlpha
-    val midA = (if (dark) 0.08f else 0.16f) * strength * tintAlpha
-    val lowA = (if (dark) 0.04f else 0.08f) * strength * tintAlpha
+
+    // 低端机把玻璃做"实"一点：透出的背景少，看起来依然干净，但不需要任何模糊
+    val solid = when (level) {
+        GlassLevel.SMOOTH -> 0.18f
+        GlassLevel.BALANCED -> 0f
+        GlassLevel.RICH -> -0.04f
+    }
+    val topA = ((if (dark) 0.16f else 0.34f) + solid) * strength * tintAlpha
+    val midA = ((if (dark) 0.08f else 0.16f) + solid * 0.7f) * strength * tintAlpha
+    val lowA = ((if (dark) 0.04f else 0.08f) + solid * 0.5f) * strength * tintAlpha
+    val shadowElev = if (level == GlassLevel.SMOOTH) elevation * 0.4f else elevation
+    val grain = rememberGlassGrain(dark)
+    val sheen = rememberGlassSheen(enabled = level == GlassLevel.RICH)
+
     this
         .shadow(
-            elevation = elevation,
+            elevation = shadowElev,
             shape = shadowShapeOf(shape),
             clip = false,
-            ambientColor = Color(0xFF1B2A4A).copy(alpha = if (dark) 0.55f else 0.22f),
-            spotColor = Color(0xFF1B2A4A).copy(alpha = if (dark) 0.6f else 0.26f)
+            ambientColor = Color(0xFF16233D).copy(alpha = if (dark) 0.5f else 0.2f),
+            spotColor = Color(0xFF16233D).copy(alpha = if (dark) 0.55f else 0.24f)
         )
         .clip(shape)
         .drawBehind {
-            // ① 主材质：自上而下的通透渐变
+            // ① 主材质：自上而下的通透渐变（玻璃本体）
             drawRect(
                 Brush.verticalGradient(
                     0f to tint.copy(alpha = topA),
-                    0.45f to tint.copy(alpha = midA),
+                    0.46f to tint.copy(alpha = midA),
                     1f to tint.copy(alpha = lowA)
                 )
             )
-            // ② 左上镜面高光（光源从上左打入）
+            // ② 左上入射光：一条沿对角线压下来的柔和高光
             drawRect(
                 Brush.linearGradient(
-                    0f to Color.White.copy(alpha = (if (dark) 0.16f else 0.5f) * strength),
-                    0.28f to Color.White.copy(alpha = (if (dark) 0.03f else 0.1f) * strength),
-                    0.6f to Color.Transparent,
+                    0f to Color.White.copy(alpha = (if (dark) 0.15f else 0.46f) * strength),
+                    0.22f to Color.White.copy(alpha = (if (dark) 0.04f else 0.11f) * strength),
+                    0.55f to Color.Transparent,
                     start = Offset(0f, 0f),
-                    end = Offset(size.width * 0.95f, size.height * 1.15f)
+                    end = Offset(size.width * 0.92f, size.height * 1.05f)
                 )
             )
-            // ③ 底部收暗，形成玻璃厚度
+            // ③ 底部内阴影：给出玻璃的厚度，不再是平铺的色块
             drawRect(
                 Brush.verticalGradient(
-                    0.66f to Color.Transparent,
-                    1f to Color(0xFF0B1424).copy(alpha = if (dark) 0.26f else 0.07f)
+                    0.6f to Color.Transparent,
+                    1f to Color(0xFF0A1220).copy(alpha = if (dark) 0.3f else 0.075f)
                 )
             )
-            // ③.5 边缘折射：背景环境色从玻璃边缘渗上来
+            // ④ 磨砂颗粒：缓存纹理平铺，比逐点画圆快一个数量级
+            if (level != GlassLevel.SMOOTH) {
+                grain?.let {
+                    drawRect(brush = ShaderBrush(it), alpha = if (dark) 0.5f else 0.38f)
+                }
+            }
+            // ⑤ 边缘折射：环境色从下缘两侧渗进玻璃
             drawRoundRect(
                 brush = Brush.linearGradient(
-                    0f to Color(0xFF6EA8FF).copy(alpha = if (dark) 0.10f else 0.16f),
+                    0f to Color(0xFF6EA8FF).copy(alpha = if (dark) 0.1f else 0.14f),
                     0.45f to Color.Transparent,
-                    1f to Color(0xFF5FE3D0).copy(alpha = if (dark) 0.08f else 0.14f),
+                    1f to Color(0xFF5FE3D0).copy(alpha = if (dark) 0.08f else 0.12f),
                     start = Offset(0f, 0f),
                     end = Offset(size.width, size.height)
                 ),
                 topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
                 size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
                 cornerRadius = CornerRadius(cornerRadiusPx.dp.toPx()),
-                style = Stroke(width = 6.dp.toPx())
+                style = Stroke(width = 5.dp.toPx())
             )
-            // ④ 磨砂颗粒
-            frostGrain(this, dark)
-            // ⑤ 内缘柔光（玻璃折射边）
-            val inset = 1.2.dp.toPx()
+            // ⑥ 内缘：1.2px 的白色细线，玻璃与内容的"切割面"
+            val inset = 1.1.dp.toPx()
             drawRoundRect(
-                color = Color.White.copy(alpha = if (dark) 0.16f else 0.4f),
+                color = Color.White.copy(alpha = if (dark) 0.14f else 0.34f),
                 topLeft = Offset(inset, inset),
                 size = Size(size.width - inset * 2, size.height - inset * 2),
                 cornerRadius = CornerRadius(cornerRadiusPx.dp.toPx()),
-                style = Stroke(width = inset * 1.4f)
+                style = Stroke(width = inset * 1.2f)
             )
-            // ⑤.5 右上角点状镜面光斑
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color.White.copy(alpha = if (dark) 0.22f else 0.55f), Color.Transparent),
-                    center = Offset(size.width * 0.82f, size.height * 0.06f),
-                    radius = size.width * 0.34f
-                ),
-                radius = size.width * 0.34f,
-                center = Offset(size.width * 0.82f, size.height * 0.06f)
-            )
-            // ⑥ 顶边一道锐利高光（最像玻璃的一笔）
+            // ⑦ 顶部锐利高光（最像玻璃的一笔）
             drawLine(
                 brush = Brush.horizontalGradient(
                     listOf(
                         Color.Transparent,
-                        Color.White.copy(alpha = if (dark) 0.55f else 0.95f),
+                        Color.White.copy(alpha = if (dark) 0.5f else 0.88f),
                         Color.Transparent
-                    )
+                    ),
+                    0.18f,
+                    0.82f
                 ),
-                start = Offset(cornerRadiusPx.dp.toPx(), 0.8.dp.toPx()),
-                end = Offset(size.width - cornerRadiusPx.dp.toPx(), 0.8.dp.toPx()),
+                start = Offset(cornerRadiusPx.dp.toPx() * 0.7f, 0.75.dp.toPx()),
+                end = Offset(size.width - cornerRadiusPx.dp.toPx() * 0.7f, 0.75.dp.toPx()),
                 strokeWidth = 1.dp.toPx()
             )
+            if (level == GlassLevel.RICH) {
+                // ⑧ 边缘色散：高光两侧偏红/偏青，模拟厚玻璃的折射错位
+                drawEdgeDispersion(dark, cornerRadiusPx.dp.toPx())
+                // ⑨ 右上角点状镜面光斑
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = if (dark) 0.2f else 0.5f), Color.Transparent),
+                        center = Offset(size.width * 0.84f, size.height * 0.05f),
+                        radius = size.width * 0.32f
+                    ),
+                    radius = size.width * 0.32f,
+                    center = Offset(size.width * 0.84f, size.height * 0.05f)
+                )
+            }
+            // ⑩ 缓慢扫过的高光（只有顶档才动，避免低端机一直在重绘）
+            if (sheen != null) {
+                val edge = size.width * 0.32f
+                val cx = -edge + sheen.value * (size.width + edge * 2)
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = if (dark) 0.05f else 0.1f), Color.Transparent),
+                        start = Offset(cx - edge, 0f),
+                        end = Offset(cx + edge, size.height * 0.5f)
+                    )
+                )
+            }
         }
         .drawWithContent {
             drawContent()
-            // ⑦ 覆盖在内容上的反射层（轻微，保留可读性）
+            // ⑪ 覆盖在内容上的反射层（很轻，保证文字可读）
             drawRect(
                 Brush.linearGradient(
-                    0f to Color.White.copy(alpha = if (dark) 0.05f else 0.1f),
-                    0.30f to Color.Transparent,
+                    0f to Color.White.copy(alpha = if (dark) 0.045f else 0.08f),
+                    0.32f to Color.Transparent,
                     start = Offset(0f, 0f),
-                    end = Offset(size.width * 0.7f, size.height * 0.5f)
+                    end = Offset(size.width * 0.68f, size.height * 0.5f)
                 )
             )
         }
@@ -188,31 +232,81 @@ fun Modifier.liquidGlass(
             width = 1.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = if (dark) 0.55f else 0.95f),
-                    Color.White.copy(alpha = if (dark) 0.08f else 0.22f),
-                    Color.White.copy(alpha = if (dark) 0.4f else 0.7f)
+                    Color.White.copy(alpha = if (dark) 0.5f else 0.9f),
+                    Color.White.copy(alpha = if (dark) 0.07f else 0.2f),
+                    Color.White.copy(alpha = if (dark) 0.34f else 0.62f)
                 )
             ),
             shape = shape
         )
 }
 
-private fun frostGrain(scope: DrawScope, dark: Boolean) {
-    val a = if (dark) 0.03f else 0.02f
-    val step = with(scope) { 9.dp.toPx() }
-    val r = with(scope) { 0.55.dp.toPx() }
-    var y = 0f
-    var i = 0
-    while (y < scope.size.height) {
-        var x = 0f
-        while (x < scope.size.width) {
-            if (i % 6 == 0) {
-                scope.drawCircle(Color.White.copy(alpha = a), r, Offset(x, y))
+/** 沿着左右两条竖边画 1px 的红/青偏移线，模拟色散。只画边缘，几乎零成本 */
+private fun DrawScope.drawEdgeDispersion(dark: Boolean, r: Float) {
+    val a = if (dark) 0.16f else 0.2f
+    val w = 0.9.dp.toPx()
+    drawLine(
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, Color(0xFFFF6B6B).copy(alpha = a), Color.Transparent),
+            0.15f, 0.9f
+        ),
+        start = Offset(w, r * 0.7f),
+        end = Offset(w, size.height - r * 0.7f),
+        strokeWidth = w
+    )
+    drawLine(
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, Color(0xFF4FD8FF).copy(alpha = a), Color.Transparent),
+            0.1f, 0.85f
+        ),
+        start = Offset(size.width - w, r * 0.7f),
+        end = Offset(size.width - w, size.height - r * 0.7f),
+        strokeWidth = w
+    )
+}
+
+/**
+ * 磨砂颗粒纹理：一次性生成 64×64 的随机噪点图，靠 ImageShader 平铺。
+ * 之前是每 9dp 画一个小圆，一屏玻璃要画上千个 drawCircle，是低端机掉帧的主因之一。
+ */
+@Composable
+private fun rememberGlassGrain(dark: Boolean): android.graphics.Shader? {
+    val inspecting = LocalInspectionMode.current
+    val density = LocalDensity.current
+    val px = with(density) { 64.dp.toPx().toInt().coerceAtLeast(32) }
+    return remember(dark, px, inspecting) {
+        runCatching {
+            val size = 64
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val rnd = java.util.Random(7)
+            val base = if (dark) 255 else 30
+            val arr = IntArray(size * size) {
+                if (rnd.nextFloat() < 0.55f) 0 else {
+                    val v = base
+                    val a = 6 + rnd.nextInt(16)
+                    (a shl 24) or (v shl 16) or (v shl 8) or v
+                }
             }
-            x += step; i++
-        }
-        y += step
+            bmp.setPixels(arr, 0, size, 0, 0, size, size)
+            ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated)
+        }.getOrNull()
     }
+}
+
+/** 顶档的扫光：12 秒一次，线性循环 */
+@Composable
+private fun rememberGlassSheen(enabled: Boolean): State<Float>? {
+    if (!enabled) return null
+    val transition = rememberInfiniteTransition(label = "glassSheen")
+    return transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sheen"
+    )
 }
 
 /**
@@ -235,6 +329,7 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val level = LocalGlassLevel.current
     val base = modifier.liquidGlass(shape, tint, 1f, elevation)
     if (onClick == null) {
         Box(modifier = base, content = content)
@@ -243,7 +338,7 @@ fun GlassCard(
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
         val scale by animateFloatAsState(
-            targetValue = if (pressed) 0.975f else 1f,
+            targetValue = if (pressed && level != GlassLevel.SMOOTH) 0.975f else 1f,
             animationSpec = spring(dampingRatio = 0.52f, stiffness = 720f),
             label = "glassCardPress"
         )
@@ -264,9 +359,13 @@ fun GlassIconButton(
     tintColor: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit
 ) {
+    val level = LocalGlassLevel.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, spring(stiffness = 700f), label = "s")
+    val scale by animateFloatAsState(
+        if (pressed && level != GlassLevel.SMOOTH) 0.9f else 1f,
+        spring(stiffness = 700f), label = "s"
+    )
     Box(
         Modifier
             .size(44.dp)
@@ -290,9 +389,13 @@ fun GlassButton(
     icon: ImageVector? = null,
     loading: Boolean = false
 ) {
+    val level = LocalGlassLevel.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = 650f), label = "btn")
+    val scale by animateFloatAsState(
+        if (pressed && level != GlassLevel.SMOOTH) 0.96f else 1f,
+        spring(stiffness = 650f), label = "btn"
+    )
     val primary = MaterialTheme.colorScheme.primary
 
     Box(
@@ -369,6 +472,7 @@ fun GlassTag(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun AuroraBackground(modifier: Modifier = Modifier) {
+    val level = LocalGlassLevel.current
     val dark = isSystemInDarkTheme()
     val base = if (dark) listOf(Color(0xFF05080F), Color(0xFF0B1220), Color(0xFF08161C))
                else listOf(Color(0xFFF2F6FF), Color(0xFFFBF8FF), Color(0xFFEFFAF7))
@@ -425,32 +529,33 @@ fun LiquidTitle(text: String, subtitle: String? = null) {
     }
 }
 
-
 /**
  * 弹窗进场动画：Compose 的 Dialog 窗口是直接弹出来的，这里给内容补一段
  * 「轻微放大 + 淡入」，看起来像是从玻璃面板里浮出来，而不是硬切。
  */
 @Composable
 fun PopupEnter(content: @Composable () -> Unit) {
-    // 快照测试（Paparazzi）里没有动画帧，直接按最终状态渲染，避免截出空白弹窗
+    val level = LocalGlassLevel.current
+    // 低端机不做缩放，只淡入，省一次每帧的图层变换
+    val zoom = level != GlassLevel.SMOOTH
     val inspecting = LocalInspectionMode.current
     var shown by remember { mutableStateOf(inspecting) }
     LaunchedEffect(Unit) { shown = true }
     val scale by animateFloatAsState(
-        targetValue = if (shown) 1f else 0.92f,
+        targetValue = if (shown || !zoom) 1f else 0.92f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 460f),
         label = "popupScale"
     )
     val alpha by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = 170),
+        animationSpec = tween(durationMillis = if (level == GlassLevel.SMOOTH) 110 else 170),
         label = "popupAlpha"
     )
     Box(
         Modifier.graphicsLayer {
             scaleX = scale; scaleY = scale; this.alpha = alpha
-            // 缩放锚点保持在中心，避免弹窗看起来从左上角弹出来
             transformOrigin = TransformOrigin(0.5f, 0.5f)
         }
     ) { content() }
 }
+

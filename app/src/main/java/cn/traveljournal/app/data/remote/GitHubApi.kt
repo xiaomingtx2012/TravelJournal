@@ -124,20 +124,24 @@ object UpdateChecker {
         val ra = prereleaseRank(pa.kind)
         val rb = prereleaseRank(pb.kind)
         if (ra != rb) return ra.compareTo(rb)
-        return pa.preNum.compareTo(pb.preNum)
+        if (pa.preNum != pb.preNum) return pa.preNum.compareTo(pb.preNum)
+        // beta2.1 > beta2：预发布还能再打一层小版本
+        return pa.preSub.compareTo(pb.preSub)
     }
 
-    private data class Parsed(val nums: List<Int>, val kind: String?, val preNum: Int)
+    private data class Parsed(val nums: List<Int>, val kind: String?, val preNum: Int, val preSub: Int = 0)
 
     private fun parseVersion(v: String): Parsed {
         val s = v.trim().removePrefix("v").removePrefix("V").lowercase()
         val nums = Regex("""\d+(?:\.\d+)*""").find(s)?.value
             ?.split('.')?.mapNotNull { it.toIntOrNull() } ?: emptyList()
         val kind = Regex("""(alpha|beta|rc)""").find(s)?.value
-        // beta2 / beta.2 / beta-2 都认，缺省算第 1 个（beta == beta1）
-        val preNum = Regex("""(?:alpha|beta|rc)[.\-_ ]?(\d+)""").find(s)
-            ?.groupValues?.get(1)?.toIntOrNull() ?: 1
-        return Parsed(nums, kind, preNum)
+        // beta2 / beta.2 / beta-2 都认，缺省算第 1 个（beta == beta1）；
+        // beta2.1 的小版本号单独取，保证 beta2.1 > beta2
+        val m = Regex("""(?:alpha|beta|rc)[.\-_ ]?(\d+)(?:\.(\d+))?""").find(s)
+        val preNum = m?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        val preSub = m?.groupValues?.get(2)?.toIntOrNull() ?: 0
+        return Parsed(nums, kind, preNum, preSub)
     }
 
     private fun prereleaseRank(kind: String?): Int = when (kind) {
