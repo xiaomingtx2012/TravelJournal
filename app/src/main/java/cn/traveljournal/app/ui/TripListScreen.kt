@@ -2,6 +2,7 @@ package cn.traveljournal.app.ui
 
 import android.widget.Toast
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.traveljournal.app.data.TripRepository
 import cn.traveljournal.app.data.distanceKm
+import cn.traveljournal.app.data.GlassLevel
 import cn.traveljournal.app.data.local.TripEntity
 import cn.traveljournal.app.ui.glass.*
 import cn.traveljournal.app.ui.glass.SquircleShape
@@ -111,7 +113,10 @@ fun TripListScreen(
                     items(trips, key = { it.id }) { t ->
                         TripGlassCard(
                             modifier = Modifier.animateItemPlacement(
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)
+                                // 流畅档不给位移留时间：卡片直接落到新位置，省掉连续的布局动画
+                                animationSpec = if (LocalGlassLevel.current == GlassLevel.SMOOTH)
+                                    tween(durationMillis = 0) else
+                                    spring(dampingRatio = 0.82f, stiffness = 420f)
                             ),
                             t = t,
                             photo = photosByTrip[t.id]?.firstOrNull()?.path,
