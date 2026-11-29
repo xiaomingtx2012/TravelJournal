@@ -81,10 +81,12 @@ object UpdateChecker {
             val r = api.latestRelease()
             val latest = r.tagName.removePrefix("v").removePrefix("V").trim()
             val current = BuildConfig.VERSION_NAME
+            // 预发布版（beta）不主动推给正式版用户；用户手动点「检查更新」或自己就在 beta 通道时才提示
+            val allowPrerelease = force || isPrerelease(current)
             Result(
                 latestVersion = latest,
                 currentVersion = current,
-                hasUpdate = !r.prerelease && compareVersion(latest, current) > 0,
+                hasUpdate = (allowPrerelease || !r.prerelease) && compareVersion(latest, current) > 0,
                 notes = (r.body ?: "").trim(),
                 pageUrl = r.htmlUrl,
                 apkUrl = r.assets?.firstOrNull {

@@ -27,8 +27,9 @@ import cn.traveljournal.app.ui.glass.LiquidTitle
 import cn.traveljournal.app.ui.glass.SquircleShape
 import cn.traveljournal.app.ui.glass.liquidGlass
 import cn.traveljournal.app.ui.i18n.LocalStrings
+import cn.traveljournal.app.ui.map.AmapTileSource
+import cn.traveljournal.app.ui.map.Gcj02
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -92,6 +93,16 @@ fun OverviewScreen(repo: TripRepository) {
                             color = MaterialTheme.colorScheme.onSurface.copy(0.7f))
                     }
                 }
+                // 地图数据署名：境内高德、境外 Esri
+                Text(
+                    "© 高德地图 · © Esri",
+                    fontSize = 8.sp,
+                    color = Color.Black.copy(alpha = 0.6f),
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 8.dp, bottom = 8.dp)
+                        .background(Color.White.copy(alpha = 0.62f), SquircleShape(5.dp))
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                )
             }
         }
     }
@@ -118,7 +129,7 @@ private fun OsmMapView(trips: List<TripEntity>) {
         Configuration.getInstance().load(ctx, ctx.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
         Configuration.getInstance().userAgentValue = ctx.packageName
         MapView(ctx).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(AmapTileSource())
             setMultiTouchControls(true)
             controller.setZoom(4.5)
             controller.setCenter(GeoPoint(35.0, 105.0))
@@ -142,8 +153,9 @@ private fun OsmMapView(trips: List<TripEntity>) {
         mv.overlays.clear()
         val points = mutableListOf<GeoPoint>()
         trips.forEach { t ->
-            val from = GeoPoint(t.fromLat, t.fromLng)
-            val to = GeoPoint(t.toLat, t.toLng)
+            // 底图是高德 GCJ-02 网格，原始数据是 WGS-84，画之前先纠偏
+            val from = toGcjPoint(t.fromLat, t.fromLng)
+            val to = toGcjPoint(t.toLat, t.toLng)
             points += from; points += to
             mv.overlays += Marker(mv).apply {
                 position = from; title = t.fromName
@@ -167,4 +179,10 @@ private fun OsmMapView(trips: List<TripEntity>) {
         }
         mv.invalidate()
     }
+}
+
+/** WGS-84 经纬度 → 高德底图可直接使用的 GCJ-02 点。 */
+private fun toGcjPoint(lat: Double, lng: Double): GeoPoint {
+    val p = Gcj02.fromWgs84(lat, lng)
+    return GeoPoint(p[0], p[1])
 }

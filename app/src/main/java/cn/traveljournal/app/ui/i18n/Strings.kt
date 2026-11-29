@@ -398,7 +398,7 @@ object ZhStrings : Strings {
             "• 存储读写：仅在你主动保存或分享足迹卡片时写入图片文件。\n" +
             "应用不申请定位、通讯录、短信、相机、麦克风等权限。",
         "四、第三方服务" to
-            "• 地图底图来自 OpenStreetMap（ODbL 协议），由 osmdroid 渲染。\n" +
+            "• 中国境内地图底图由高德地图（AutoNavi）提供；境外底图来自 Esri World Street Map。两者均由 osmdroid 渲染，境内坐标绘制前会纠偏到 GCJ-02。\n" +
             "• 车次与经停站数据来自中国铁路 12306 公开查询接口；航班航线来自 adsbdb 公共航空数据库；车站坐标由 OpenStreetMap Nominatim 提供。\n" +
             "• 版本更新检查通过 GitHub Releases 接口完成，请求中不含任何个人信息。\n" +
             "上述第三方服务的数据准确性由其提供方负责。",
@@ -603,7 +603,7 @@ object EnStrings : Strings {
             "• Storage: writing an image file only when you save or share a footprint card.\n" +
             "The app does not request location, contacts, SMS, camera or microphone permissions.",
         "4. Third-party services" to
-            "• Map tiles come from OpenStreetMap (ODbL licence) and are rendered by osmdroid.\n" +
+            "• Map tiles inside mainland China are served by Amap (AutoNavi); tiles outside China come from Esri World Street Map. Both are rendered by osmdroid, with Chinese coordinates offset-corrected to GCJ-02 before drawing.\n" +
             "• Train and stop data come from the public China Railway 12306 query endpoints; flight routes come from the public adsbdb aviation database; station coordinates are provided by OpenStreetMap Nominatim.\n" +
             "• Update checks use the GitHub Releases API and contain no personal information.\n" +
             "Accuracy of the data from these third parties is the responsibility of their providers.",
