@@ -37,6 +37,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -237,7 +243,11 @@ fun NavDock(
                         val target = if (dragging) index else startIndex
                         if (!smooth) {
                             scope.launch { swell.animateTo(0f, pressSpring) }
-                            scope.launch { lift.animateTo(0f, liftSpring) }
+                            // 短按也要把抬升走满再落回，否则手指一闪而过只剩"抖一下"
+                            scope.launch {
+                                lift.animateTo(1f, liftSpring)
+                                lift.animateTo(0f, liftSpring)
+                            }
                             scope.launch { stretch.animateTo(0f, pressSpring) }
                         }
                         if (rich) {
@@ -357,7 +367,19 @@ fun NavDock(
                         label = "dockTint$i"
                     )
                     Box(
-                        Modifier.width(cellW).fillMaxHeight(),
+                        Modifier
+                            .width(cellW)
+                            .fillMaxHeight()
+                            // 手势走的是自定义 pointerInput，读屏需要单独补一份 Tab 语义
+                            .semantics {
+                                role = Role.Tab
+                                this.selected = active
+                                contentDescription = item.label
+                                onClick(label = item.label) {
+                                    onSelect(i)
+                                    true
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
@@ -371,7 +393,7 @@ fun NavDock(
                         ) {
                             Icon(
                                 imageVector = item.icon,
-                                contentDescription = item.label,
+                                contentDescription = null,
                                 tint = tint,
                                 modifier = Modifier.size(ICON_SIZE.dp)
                             )
