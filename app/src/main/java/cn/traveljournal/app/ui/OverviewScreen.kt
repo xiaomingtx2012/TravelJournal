@@ -64,7 +64,7 @@ fun OverviewScreen(repo: TripRepository) {
             StatChip("✈️", s.flights, "$flights", Modifier.weight(1f))
             StatChip("🚄", s.trains, "$trains", Modifier.weight(1f))
             StatChip("📍", s.citiesLabel, "$cities", Modifier.weight(1f))
-            StatChip("🛣️", s.distanceLabel, "%.0f".format(totalKm), Modifier.weight(1f))
+            StatChip("🛣️", s.distanceLabel, String.format(java.util.Locale.US, "%,.0f", totalKm), Modifier.weight(1f))
         }
 
         // 地图玻璃容器
@@ -113,12 +113,23 @@ fun OverviewScreen(repo: TripRepository) {
 fun StatChip(emoji: String, label: String, value: String, modifier: Modifier = Modifier) {
     GlassCard(modifier, shape = SquircleShape(18.dp), elevation = 10.dp) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 8.dp),
+            Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("$emoji $value", fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.4).sp)
-            Text(label, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f))
+            // 数字和标签分两行：四个格子并排时，里程这种四位数字不会再和标签挤成一团
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(emoji, fontSize = 12.sp)
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    value, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp, maxLines = 1
+                )
+            }
+            Spacer(Modifier.height(1.dp))
+            Text(
+                label, fontSize = 10.sp, maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface.copy(0.5f)
+            )
         }
     }
 }

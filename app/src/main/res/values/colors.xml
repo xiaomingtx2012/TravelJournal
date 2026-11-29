@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 冷启动时的窗口底色，与 App 内的极光背景同一色系，避免白闪 -->
+    <color name="window_bg">#F2F6FF</color>
+    <color name="splash_icon_bg">#2C5CF0</color>
+    <bool name="light_status_bar">true</bool>
+</resources>

@@ -5,9 +5,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +31,7 @@ import cn.traveljournal.app.ui.i18n.LocalStrings
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalFoundationApi::class)
 class UIScreenshotTest {
 
     @get:Rule
@@ -51,35 +54,77 @@ class UIScreenshotTest {
     )
 
     @Test
-    fun styleBoard() {
+    fun styleBoard() = listBoard(dark = false)
+
+    @Test
+    fun darkListBoard() = listBoard(dark = true)
+
+    private fun listBoard(dark: Boolean) {
+        paparazzi.snapshot {
+            val night = android.content.res.Configuration().apply {
+                uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+            }
+            CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalConfiguration provides
+                    if (dark) night else android.content.res.Configuration()
+            ) {
+                AppTheme {
+                    Box(Modifier.fillMaxSize()) {
+                        AuroraBackground()
+                        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                LiquidTitle("我的行程", "共 3 段 · 约 2,486 公里")
+                                Spacer(Modifier.weight(1f))
+                                GlassIconButton(Icons.Default.Search, "搜索", size = 38.dp) {}
+                                Spacer(Modifier.width(8.dp))
+                                GlassIconButton(Icons.Default.Share, "分享", size = 38.dp) {}
+                                Spacer(Modifier.width(8.dp))
+                                GlassIconButton(Icons.Default.Refresh, "同步", size = 38.dp) {}
+                            }
+                            LazyColumn(
+                                Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 110.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                stickyHeader { MonthHeader("2026-11", 2) }
+                                items(trips.take(2), key = { it.id }) {
+                                    TripGlassCard(it, onClick = {}, onDelete = {})
+                                }
+                                stickyHeader { MonthHeader("2026-10", 1) }
+                                items(trips.drop(2), key = { it.id }) {
+                                    TripGlassCard(it, onClick = {}, onDelete = {})
+                                }
+                            }
+                        }
+                        GlassTabBar(selected = 0, onSelect = {}, modifier = Modifier
+                            .align(Alignment.BottomCenter).padding(bottom = 24.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun listEmptyBoard() {
         paparazzi.snapshot {
             AppTheme {
                 Box(Modifier.fillMaxSize()) {
                     AuroraBackground()
                     Column(Modifier.fillMaxSize().statusBarsPadding()) {
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 14.dp, bottom = 6.dp),
+                            Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            LiquidTitle("我的行程", "共 3 段 · 约 2,486 公里")
-                            Spacer(Modifier.weight(1f))
-                            GlassIconButton(Icons.Default.Share, "分享") {}
-                            Spacer(Modifier.width(10.dp))
-                            GlassIconButton(Icons.Default.Refresh, "同步") {}
+                            LiquidTitle("我的行程", "记录你的每一次出发")
                         }
-                        Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            trips.forEach { TripGlassCard(it, onClick = {}, onDelete = {}) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                GlassButton("查询经停站", onClick = {}, icon = Icons.Default.Search,
-                                    modifier = Modifier.weight(1f))
-                                GlassButton("保存", onClick = {}, accent = true, modifier = Modifier.weight(1f))
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                GlassTag("🚄  火车", true) {}
-                                GlassTag("✈️  航班", false) {}
-                            }
-                        }
+                        EmptyState(
+                            "还没有行程", "添加第一段旅程后，这里会按月份把它们排好。",
+                            Modifier.fillMaxSize().padding(24.dp),
+                            action = {}, actionText = "添加行程"
+                        )
                     }
                     GlassTabBar(selected = 0, onSelect = {}, modifier = Modifier
                         .align(Alignment.BottomCenter).padding(bottom = 24.dp))
@@ -101,7 +146,7 @@ class UIScreenshotTest {
                             StatChip("✈️", "航班", "8", Modifier.weight(1f))
                             StatChip("🚄", "火车", "14", Modifier.weight(1f))
                             StatChip("📍", "城市", "12", Modifier.weight(1f))
-                            StatChip("🛣️", "里程", "8640", Modifier.weight(1f))
+                            StatChip("🛣️", "里程", "8,640", Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(14.dp))
                         GlassCard(Modifier.fillMaxWidth().height(360.dp)) {

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,11 +24,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import cn.traveljournal.app.BuildConfig
+import cn.traveljournal.app.R
 import cn.traveljournal.app.data.GlassLevel
 import cn.traveljournal.app.data.PerfProfile
 import cn.traveljournal.app.data.Prefs
@@ -113,15 +116,12 @@ fun AboutScreen(
         /* ---------- 应用名片 ---------- */
         GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(28.dp)) {
             Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(58.dp)
-                        .clip(SquircleShape(17.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF2F95FF), primary))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("✈️", fontSize = 27.sp)
-                }
+                // 直接用桌面图标本身，关于页和外面的图标不会再是两张脸
+                Image(
+                    painter = painterResource(R.drawable.ic_brand),
+                    contentDescription = s.appName,
+                    modifier = Modifier.size(58.dp).clip(SquircleShape(17.dp))
+                )
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(s.appName, fontSize = 19.sp, fontWeight = FontWeight.Bold,
@@ -210,7 +210,7 @@ fun AboutScreen(
                 AuthorRow(
                     name = AUTHOR_UI,
                     role = s.designRole,
-                    badge = "1",
+                    badge = "U",
                     gradient = listOf(Color(0xFFFFB07A), Color(0xFFE0629B)),
                     profileHint = s.openProfile
                 ) { openUrl(PROFILE_UI) }

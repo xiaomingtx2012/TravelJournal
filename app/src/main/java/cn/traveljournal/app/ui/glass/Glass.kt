@@ -370,6 +370,7 @@ fun GlassIconButton(
     contentDescription: String?,
     enabled: Boolean = true,
     tintColor: Color = MaterialTheme.colorScheme.primary,
+    size: Dp = 44.dp,
     onClick: () -> Unit
 ) {
     val level = LocalGlassLevel.current
@@ -381,14 +382,14 @@ fun GlassIconButton(
     )
     Box(
         Modifier
-            .size(44.dp)
+            .size(size)
             .graphicsLayerScale(scale)
-            .liquidGlass(CircleShape, elevation = 10.dp, cornerRadiusPx = 22f)
+            .liquidGlass(CircleShape, elevation = 10.dp, cornerRadiusPx = size.value / 2f)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription, tint = if (enabled) tintColor else tintColor.copy(alpha = 0.3f),
-            modifier = Modifier.size(19.dp))
+            modifier = Modifier.size(size * 0.43f))
     }
 }
 
@@ -399,6 +400,7 @@ fun GlassButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     accent: Boolean = false,
+    danger: Boolean = false,
     icon: ImageVector? = null,
     loading: Boolean = false
 ) {
@@ -410,16 +412,18 @@ fun GlassButton(
         spring(stiffness = 650f), label = "btn"
     )
     val primary = MaterialTheme.colorScheme.primary
+    // 危险操作（删除等）用系统红，和其它按钮区分开
+    val fill = if (danger) Color(0xFFFF453A) else primary
 
     Box(
         modifier
             .graphicsLayerScale(scale)
             .then(
-                if (accent) Modifier
+                if (accent || danger) Modifier
                     .shadow(14.dp, RoundedCornerShape(50),
-                        ambientColor = primary.copy(alpha = 0.4f), spotColor = primary.copy(alpha = 0.45f))
+                        ambientColor = fill.copy(alpha = 0.4f), spotColor = fill.copy(alpha = 0.45f))
                     .clip(RoundedCornerShape(50))
-                    .background(Brush.verticalGradient(listOf(primary, primary.copy(red = primary.red * 0.82f, green = primary.green * 0.86f, blue = primary.blue * 0.98f))))
+                    .background(Brush.verticalGradient(listOf(fill, fill.copy(red = fill.red * 0.84f, green = fill.green * 0.88f, blue = fill.blue * 0.98f))))
                     .border(1.dp, Brush.verticalGradient(listOf(
                         Color.White.copy(alpha = 0.55f), Color.Transparent, Color.White.copy(alpha = 0.18f))),
                         RoundedCornerShape(50))
@@ -433,18 +437,18 @@ fun GlassButton(
             if (loading) {
                 androidx.compose.material3.CircularProgressIndicator(
                     Modifier.size(15.dp), strokeWidth = 2.dp,
-                    color = if (accent) Color.White else primary
+                    color = if (accent || danger) Color.White else primary
                 )
                 Spacer(Modifier.width(8.dp))
             }
             if (icon != null) {
-                Icon(icon, null, tint = if (accent) Color.White else primary, modifier = Modifier.size(17.dp))
+                Icon(icon, null, tint = if (accent || danger) Color.White else primary, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(7.dp))
             }
             Text(
                 text,
                 color = when {
-                    accent -> Color.White
+                    accent || danger -> Color.White
                     !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                     else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
                 },
@@ -572,3 +576,47 @@ fun PopupEnter(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+
+/**
+ * 玻璃确认框：用于删除这类不可撤销的操作。
+ * 之前列表里的删除是「点一下立刻消失」，误触就找不回来了。
+ */
+@Composable
+fun GlassConfirmDialog(
+    title: String,
+    body: String,
+    confirmText: String,
+    cancelText: String,
+    danger: Boolean = true,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        PopupEnter {
+            GlassCard(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                shape = SquircleShape(30.dp), elevation = 28.dp
+            ) {
+                Column(Modifier.fillMaxWidth().padding(22.dp)) {
+                    Text(
+                        title, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp, color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        body, fontSize = 13.5.sp, lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f)
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassButton(cancelText, onClick = onDismiss, modifier = Modifier.weight(1f))
+                        GlassButton(
+                            confirmText, onClick = onConfirm, modifier = Modifier.weight(1f),
+                            accent = !danger, danger = danger
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

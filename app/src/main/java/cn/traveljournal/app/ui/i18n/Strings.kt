@@ -62,6 +62,11 @@ interface Strings {
     val addTrip: String
     val flightWord: String
     val trainWord: String
+    val searchTripsHint: String
+    val searchEmpty: String
+    fun monthTrips(count: Int): String
+    val deleteTripTitle: String
+    fun deleteTripBody(route: String): String
 
     // 新增 / 编辑行程
     val newTrip: String
@@ -270,6 +275,11 @@ object ZhStrings : Strings {
     override val addTrip = "添加行程"
     override val flightWord = "航班"
     override val trainWord = "车次"
+    override val searchTripsHint = "搜索站名、航班号或车次"
+    override val searchEmpty = "没有找到匹配的行程"
+    override fun monthTrips(count: Int) = "$count 段"
+    override val deleteTripTitle = "删除这段行程？"
+    override fun deleteTripBody(route: String) = "「$route」会从本机和云端一起移除，删除后无法恢复。"
 
     override val newTrip = "新行程"
     override val editTrip = "编辑行程"
@@ -500,6 +510,11 @@ object EnStrings : Strings {
     override val addTrip = "Add trip"
     override val flightWord = "Flight"
     override val trainWord = "Train"
+    override val searchTripsHint = "Search station, flight or train"
+    override val searchEmpty = "No matching trips"
+    override fun monthTrips(count: Int) = if (count == 1) "1 trip" else "$count trips"
+    override val deleteTripTitle = "Delete this trip?"
+    override fun deleteTripBody(route: String) = "\u201C$route\u201D will be removed from this device and the cloud. This can't be undone."
 
     override val newTrip = "New trip"
     override val editTrip = "Edit trip"

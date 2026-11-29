@@ -1,5 +1,9 @@
 # 行程足迹 · TravelJournal
 
+<p align="center">
+  <img src="docs/brand/icon-512.png" width="118" alt="行程足迹">
+</p>
+
 > 把每一次出发，都收进一张地图。
 
 一款记录航班与火车行程的 Android 应用。输入航班号或车次即可联网自动识别航线，所有旅程在真实地图上连成你的足迹。
@@ -15,12 +19,14 @@
 
 <p align="left">
   <img src="docs/screenshots/list.png" width="24%" alt="行程列表">
+  <img src="docs/screenshots/dark-list.png" width="24%" alt="行程列表·深色">
   <img src="docs/screenshots/overview.png" width="24%" alt="足迹总览">
   <img src="docs/screenshots/form.png" width="24%" alt="添加行程">
-  <img src="docs/screenshots/about.png" width="24%" alt="我的">
 </p>
 
 <p align="left">
+  <img src="docs/screenshots/about.png" width="24%" alt="我的">
+  <img src="docs/screenshots/empty.png" width="24%" alt="空状态">
   <img src="docs/screenshots/agreement.png" width="24%" alt="用户协议">
   <img src="docs/screenshots/language.png" width="24%" alt="语言切换">
   <img src="docs/screenshots/about-en.png" width="24%" alt="英文界面">
@@ -35,6 +41,8 @@
   <img src="docs/screenshots/share-ocean.png" width="24%" alt="分享卡片·深蓝航线">
   <img src="docs/screenshots/share-paper.png" width="24%" alt="分享卡片·纸白极简">
 </p>
+
+图标是一只定位针，下方是用一串由大渐小的圆点铺出的路线——走过的路，和还没走完的路。
 
 界面采用 iOS 26 液态玻璃（Liquid Glass）风格：通透渐变、镜面高光、底部内阴影、边缘环境色折射、缓存噪点纹理、顶边锐利高光、覆盖反射层，顶档另有边缘色散（红/青 1px 偏移）与缓慢扫光；自研超椭圆连续圆角，背景为蓝/紫/薄荷/暖橙四色径向光晕。
 
@@ -55,6 +63,9 @@
 - **足迹分享卡片** —— 四种样式（深蓝航线 / 午夜金线 / 纸白极简 / 日落暖霞），实时预览后再分享
 - **丝滑转场** —— 标签切换按方向推移淡入，子页推入返回、弹窗浮出，卡片按压缩放，列表增删平滑让位；流畅档自动退化为纯淡入
 - **iOS 26 悬浮标签栏** —— 按 FlClash 规格复刻：药丸透镜跟手滑动、按下抬升放大、果冻形变、指尖光晕、逐格触感
+- **按月自动分组** —— 列表顶部是玻璃月份标签，同一个月内的行程归在一起，滚到哪个月一眼就知道
+- **就地搜索** —— 点标题右侧的放大镜，按站名、航班号、车次或日期筛，边打边筛
+- **长按不再误删** —— 卡片右上角的菜单里才有删除，且会先弹确认；出发地与目的地分两行排布，长站名不再被截断
 - **性能自检** —— 首次运行用 Choreographer 采帧实测动画帧率，结合 CPU 核数/主频/内存推荐画质档位，结果只存本机
 - **应用内版本更新** —— 读取 GitHub Releases 检查新版本，玻璃弹窗展示更新日志，一键跳转下载
 - **首次启动用户协议** —— 未同意前不进入主界面、不发起任何联网请求；协议可随时在「我的」页复看
@@ -106,6 +117,8 @@ app/src/main/java/cn/traveljournal/app/
     └── glass/
         ├── Glass.kt             液态玻璃组件库（三档画质）
         └── NavDock.kt           iOS 26 悬浮标签栏（FlClash 规格复刻）
+tools/
+└── build_icons.py               图标生成脚本（自适应图标 + 各密度回退 + 单色层）
 ```
 
 ## 构建

@@ -20,7 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -121,7 +121,7 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 16.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GlassIconButton(Icons.Default.ArrowBack, s.back) { back() }
+            GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, s.back) { back() }
             Spacer(Modifier.width(12.dp))
             Text(
                 if (existing == null) s.newTrip else s.editTrip,
@@ -175,7 +175,6 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
                         icon = Icons.Default.Search,
                         loading = looking,
                         enabled = number.isNotBlank() && !looking,
-                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             scope.launch {
                                 looking = true
@@ -346,10 +345,11 @@ private fun AddPhotoTile(onClick: () -> Unit) {
 
 @Composable
 fun glassFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = Color.Transparent,
-    unfocusedContainerColor = Color.Transparent,
-    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-    unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+    // 输入区比卡片底稍深一点，边界才看得出来，不然像浮在玻璃上的散字
+    focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f),
+    unfocusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.035f),
+    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+    unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
     focusedLabelColor = MaterialTheme.colorScheme.primary,
     unfocusedLabelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
     cursorColor = MaterialTheme.colorScheme.primary

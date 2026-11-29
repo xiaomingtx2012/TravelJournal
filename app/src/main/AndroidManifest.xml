@@ -9,7 +9,8 @@
 
     <application
         android:label="行程足迹"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.TravelJournal"
         android:usesCleartextTraffic="false"
         android:supportsRtl="true">

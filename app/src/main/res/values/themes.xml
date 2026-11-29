@@ -2,6 +2,9 @@
 <resources>
     <style name="Theme.TravelJournal" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <!-- 跟随深浅色切换状态栏图标明暗，深色下不再是一团黑字 -->
+        <item name="android:windowLightStatusBar">@bool/light_status_bar</item>
+        <item name="android:windowBackground">@color/window_bg</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>
