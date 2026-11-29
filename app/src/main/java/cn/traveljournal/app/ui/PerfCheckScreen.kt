@@ -1,6 +1,7 @@
 package cn.traveljournal.app.ui
 
 import android.view.Choreographer
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -63,6 +64,11 @@ fun PerfCheckScreen(
     var p95 by remember { mutableIntStateOf(0) }
     var jank by remember { mutableFloatStateOf(0f) }
     var picked by remember { mutableStateOf(GlassLevel.BALANCED) }
+
+    // 测试中按返回不做任何事；出结果后按返回等同确认，避免误退把选择丢掉
+    BackHandler {
+        if (phase == Phase.Done) onDone(picked)
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f))) {
         Column(

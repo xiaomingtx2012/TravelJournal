@@ -268,30 +268,43 @@ private fun DrawScope.drawEdgeDispersion(dark: Boolean, r: Float) {
 /**
  * 磨砂颗粒纹理：一次性生成 64×64 的随机噪点图，靠 ImageShader 平铺。
  * 之前是每 9dp 画一个小圆，一屏玻璃要画上千个 drawCircle，是低端机掉帧的主因之一。
+ *
+ * 位图和 Shader 放在进程级缓存里：一屏二十张卡片只生成一次，避免各自持有一份 16KB 位图。
  */
-@Composable
-private fun rememberGlassGrain(dark: Boolean): android.graphics.Shader? {
-    val inspecting = LocalInspectionMode.current
-    val density = LocalDensity.current
-    val px = with(density) { 64.dp.toPx().toInt().coerceAtLeast(32) }
-    return remember(dark, px, inspecting) {
-        runCatching {
+private object GlassGrain {
+    private var lightBmp: Bitmap? = null
+    private var darkBmp: Bitmap? = null
+    private var lightShader: android.graphics.Shader? = null
+    private var darkShader: android.graphics.Shader? = null
+
+    @Synchronized
+    fun of(dark: Boolean): android.graphics.Shader? {
+        val cached = if (dark) darkShader else lightShader
+        if (cached != null) return cached
+        val shader = runCatching {
             val size = 64
             val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val rnd = java.util.Random(7)
             val base = if (dark) 255 else 30
             val arr = IntArray(size * size) {
                 if (rnd.nextFloat() < 0.55f) 0 else {
-                    val v = base
                     val a = 6 + rnd.nextInt(16)
-                    (a shl 24) or (v shl 16) or (v shl 8) or v
+                    (a shl 24) or (base shl 16) or (base shl 8) or base
                 }
             }
             bmp.setPixels(arr, 0, size, 0, 0, size, size)
+            // Bitmap 必须一直被引用，否则 Shader 会失效
+            if (dark) darkBmp = bmp else lightBmp = bmp
             ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated)
         }.getOrNull()
+        if (dark) darkShader = shader else lightShader = shader
+        return shader
     }
 }
+
+@Composable
+private fun rememberGlassGrain(dark: Boolean): android.graphics.Shader? =
+    remember(dark) { GlassGrain.of(dark) }
 
 /** 顶档的扫光：12 秒一次，线性循环 */
 @Composable
