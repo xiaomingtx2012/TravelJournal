@@ -323,6 +323,7 @@ private fun LoadStage(running: Boolean) {
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
         label = "t"
     )
+    // 只有真正在测的时候才读 t：否则每秒 60 次的动画值会让整块舞台持续重组
     val p = if (running) t else 0.35f
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(14.dp)) {

@@ -303,15 +303,17 @@ fun AboutScreen(
         )
     }
 
-    if (showDialog && result != null) {
+    // 拿一份局部快照：弹窗回调里再去读 result 可能已经被下一次检查改写
+    val update = result
+    if (showDialog && update != null) {
         UpdateDialog(
-            result = result!!,
+            result = update,
             onDismiss = { showDialog = false },
             onDownload = {
                 showDialog = false
-                openUrl(result!!.apkUrl ?: result!!.pageUrl)
+                openUrl(update.apkUrl ?: update.pageUrl)
             },
-            onOpenPage = { openUrl(result!!.pageUrl) }
+            onOpenPage = { openUrl(update.pageUrl) }
         )
     }
 }

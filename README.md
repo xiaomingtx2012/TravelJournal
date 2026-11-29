@@ -29,6 +29,8 @@
 </p>
 
 <p align="left">
+  <img src="docs/screenshots/navdock.png" width="24%" alt="底部导航栏">
+  <img src="docs/screenshots/navdock-dark.png" width="24%" alt="底部导航栏·深色">
   <img src="docs/screenshots/share-styles.png" width="24%" alt="分享样式">
   <img src="docs/screenshots/share-ocean.png" width="24%" alt="分享卡片·深蓝航线">
   <img src="docs/screenshots/share-paper.png" width="24%" alt="分享卡片·纸白极简">
@@ -37,6 +39,8 @@
 界面采用 iOS 26 液态玻璃（Liquid Glass）风格：通透渐变、镜面高光、底部内阴影、边缘环境色折射、缓存噪点纹理、顶边锐利高光、覆盖反射层，顶档另有边缘色散（红/青 1px 偏移）与缓慢扫光；自研超椭圆连续圆角，背景为蓝/紫/薄荷/暖橙四色径向光晕。
 
 玻璃强度按设备能力分三档（精致 / 均衡 / 流畅），首次运行会实测帧率给出推荐值，随时可在「我的 → 画质与流畅度」修改。
+
+底部标签栏按 FlClash（`prism_ui` NavigationDock）的 iOS 26 规格一比一复刻：62dp 高、21dp 侧边距、28dp 图标、10sp 标签、四个内边距，选中项是一枚比格宽多 4dp 的药丸透镜。按下时整条膨胀约 5.8%、透镜抬升 8dp 并放大 16%（连同里面的图标文字），手指在条上左右拖动时透镜跟手滑动、越过两端有橡皮筋阻力、每跨一格触发一次触感，快速切换时透镜按速度横向拉伸、纵向压扁（果冻），顶档还会在指尖位置亮起一圈柔光。
 
 ## 功能
 
@@ -50,6 +54,7 @@
 - **WebDAV 备份** —— 备份到自己的坚果云 / Nextcloud / 群晖，完整 JSON、带时间戳多版本，支持手动与每日自动备份
 - **足迹分享卡片** —— 四种样式（深蓝航线 / 午夜金线 / 纸白极简 / 日落暖霞），实时预览后再分享
 - **丝滑转场** —— 标签切换按方向推移淡入，子页推入返回、弹窗浮出，卡片按压缩放，列表增删平滑让位；流畅档自动退化为纯淡入
+- **iOS 26 悬浮标签栏** —— 按 FlClash 规格复刻：药丸透镜跟手滑动、按下抬升放大、果冻形变、指尖光晕、逐格触感
 - **性能自检** —— 首次运行用 Choreographer 采帧实测动画帧率，结合 CPU 核数/主频/内存推荐画质档位，结果只存本机
 - **应用内版本更新** —— 读取 GitHub Releases 检查新版本，玻璃弹窗展示更新日志，一键跳转下载
 - **首次启动用户协议** —— 未同意前不进入主界面、不发起任何联网请求；协议可随时在「我的」页复看
@@ -73,7 +78,7 @@
 
 ```
 app/src/main/java/cn/traveljournal/app/
-├── MainActivity.kt              主框架 + 玻璃标签栏 + 路由
+├── MainActivity.kt              主框架 + 路由 + 全局转场
 ├── data/
 │   ├── local/                   Room 实体、DAO、数据库
 │   ├── remote/                  Retrofit 接口 + GitHub 版本检查
@@ -98,7 +103,9 @@ app/src/main/java/cn/traveljournal/app/
     ├── PhotoUi.kt               照片缩略图与全屏查看
     ├── TimeUtil.kt              HH:mm 输入校验与补零
     ├── i18n/Strings.kt          中英文案表 + LocalStrings
-    └── glass/Glass.kt           液态玻璃组件库（三档画质）
+    └── glass/
+        ├── Glass.kt             液态玻璃组件库（三档画质）
+        └── NavDock.kt           iOS 26 悬浮标签栏（FlClash 规格复刻）
 ```
 
 ## 构建
