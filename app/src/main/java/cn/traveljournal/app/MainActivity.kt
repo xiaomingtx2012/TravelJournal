@@ -4,7 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -14,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
@@ -43,6 +53,7 @@ import cn.traveljournal.app.ui.i18n.stringsFor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,9 +107,9 @@ private fun MainShell(
 ) {
     var tab by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<String?>(null) }
-    var showEditor by remember { mutableStateOf(false) }
-    var showAgreement by remember { mutableStateOf(false) }
-    var showBackup by remember { mutableStateOf(false) }
+    // 覆盖层用显式状态而不是三个互斥 bool，AnimatedContent 才能拿到前后两帧做转场
+    var overlay by remember { mutableStateOf(Overlay.Main) }
+    val shellStates = rememberSaveableStateHolder()
 
     // 每天首次启动静默备份一次（需用户开启自动备份）
     val ctx = LocalContext.current
@@ -115,47 +126,103 @@ private fun MainShell(
         }
     }
 
-    if (showBackup) {
-        BackupScreen(repo = repo, onBack = { showBackup = false })
-        return
+    AnimatedContent(
+        targetState = overlay,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            // 进入子页：新页从右侧推入、旧页轻微左移淡出；返回时反向
+            if (targetState == Overlay.Main) {
+                (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 10 }) togetherWith
+                    (fadeOut(tween(150)) +
+                        slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 6 })
+            } else {
+                (fadeIn(tween(230, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 8 }) togetherWith
+                    (fadeOut(tween(140)) +
+                        slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 20 })
+            }
+        },
+        label = "overlay"
+    ) { screen ->
+        when (screen) {
+            Overlay.Main -> shellStates.SaveableStateProvider("shell") {
+                MainTabs(
+                    repo = repo,
+                    tab = tab,
+                    onSelectTab = { tab = it },
+                    language = language,
+                    onLanguageChange = onLanguageChange,
+                    onAdd = { editing = null; overlay = Overlay.Editor },
+                    onEdit = { editing = it; overlay = Overlay.Editor },
+                    onOpenBackup = { overlay = Overlay.Backup },
+                    onOpenAgreement = { overlay = Overlay.Agreement }
+                )
+            }
+            Overlay.Backup -> BackupScreen(repo = repo, onBack = { overlay = Overlay.Main })
+            Overlay.Agreement -> AgreementScreen(
+                onAgree = { overlay = Overlay.Main },
+                onReject = { overlay = Overlay.Main },
+                viewMode = true,
+                onBack = { overlay = Overlay.Main }
+            )
+            Overlay.Editor -> TripEditScreen(
+                repo = repo, tripId = editing,
+                onDone = { editing = null; overlay = Overlay.Main }
+            )
+        }
     }
+}
 
-    if (showAgreement) {
-        AgreementScreen(
-            onAgree = { showAgreement = false },
-            onReject = { showAgreement = false },
-            viewMode = true,
-            onBack = { showAgreement = false }
-        )
-        return
-    }
-
-    if (showEditor) {
-        TripEditScreen(
-            repo = repo, tripId = editing,
-            onDone = { showEditor = false; editing = null }
-        )
-        return
-    }
-
+/** 三个标签页本体，标签切换时做横向推移 + 淡入淡出 */
+@Composable
+private fun MainTabs(
+    repo: TripRepository,
+    tab: Int,
+    onSelectTab: (Int) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
+    onAdd: () -> Unit,
+    onEdit: (String) -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenAgreement: () -> Unit
+) {
+    val tabStates = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize()) {
-        when (tab) {
-            0 -> TripListScreen(
-                repo = repo,
-                onAdd = { editing = null; showEditor = true },
-                onEdit = { editing = it; showEditor = true }
-            )
-            1 -> OverviewScreen(repo = repo)
-            else -> AboutScreen(
-                onOpenAgreement = { showAgreement = true },
-                onOpenBackup = { showBackup = true },
-                language = language,
-                onLanguageChange = onLanguageChange
-            )
+        AnimatedContent(
+            targetState = tab,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                val forward = targetState > initialState
+                val dir = if (forward) 1 else -1
+                (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 14 * dir }) togetherWith
+                    (fadeOut(tween(150)) +
+                        slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 22 * dir })
+            },
+            label = "tab"
+        ) { current ->
+            // 保留每个标签的滚动位置、地图视角，切回来不用重新找位置
+            tabStates.SaveableStateProvider(current) {
+                when (current) {
+                    0 -> TripListScreen(
+                        repo = repo,
+                        onAdd = onAdd,
+                        onEdit = onEdit
+                    )
+                    1 -> OverviewScreen(repo = repo)
+                    else -> AboutScreen(
+                        onOpenAgreement = onOpenAgreement,
+                        onOpenBackup = onOpenBackup,
+                        language = language,
+                        onLanguageChange = onLanguageChange
+                    )
+                }
+            }
         }
         GlassTabBar(
             selected = tab,
-            onSelect = { tab = it },
+            onSelect = onSelectTab,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -163,6 +230,8 @@ private fun MainShell(
         )
     }
 }
+
+private enum class Overlay { Main, Backup, Agreement, Editor }
 
 /** 悬浮液态玻璃标签栏，指示器胶囊平滑滑动 */
 @Composable
@@ -209,6 +278,12 @@ fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
                     if (active) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     label = "c"
                 )
+                // 选中时图标轻轻弹一下，配合指示器弹簧位移，切换更有"落点"
+                val iconScale by animateFloatAsState(
+                    if (active) 1.12f else 1f,
+                    animationSpec = spring(dampingRatio = 0.45f, stiffness = 620f),
+                    label = "iconScale"
+                )
                 val interaction = remember { MutableInteractionSource() }
                 Column(
                     Modifier
@@ -218,7 +293,10 @@ fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(icon, label, tint = contentColor, modifier = Modifier.size(21.dp))
+                    Icon(icon, label, tint = contentColor,
+                        modifier = Modifier.size(21.dp).graphicsLayer {
+                            scaleX = iconScale; scaleY = iconScale
+                        })
                     Spacer(Modifier.height(3.dp))
                     Text(label, color = contentColor, fontSize = 11.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)

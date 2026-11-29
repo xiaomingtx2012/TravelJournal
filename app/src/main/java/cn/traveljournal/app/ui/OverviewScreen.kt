@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -125,14 +126,25 @@ fun StatChip(emoji: String, label: String, value: String, modifier: Modifier = M
 @Composable
 private fun OsmMapView(trips: List<TripEntity>) {
     val ctx = LocalContext.current
+    // 记住视角：切标签、从编辑页返回都不应该跳回全国视野
+    val savedZoom = rememberSaveable { mutableStateOf<Float?>(null) }
+    val savedLat = rememberSaveable { mutableStateOf<Double?>(null) }
+    val savedLng = rememberSaveable { mutableStateOf<Double?>(null) }
+    val restored = savedZoom.value != null && savedLat.value != null && savedLng.value != null
+
     val mapView = remember {
         Configuration.getInstance().load(ctx, ctx.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
         Configuration.getInstance().userAgentValue = ctx.packageName
         MapView(ctx).apply {
             setTileSource(AmapTileSource())
             setMultiTouchControls(true)
-            controller.setZoom(4.5)
-            controller.setCenter(GeoPoint(35.0, 105.0))
+            if (restored) {
+                controller.setZoom(savedZoom.value!!.toDouble())
+                controller.setCenter(GeoPoint(savedLat.value!!, savedLng.value!!))
+            } else {
+                controller.setZoom(4.5)
+                controller.setCenter(GeoPoint(35.0, 105.0))
+            }
         }
     }
 
@@ -146,7 +158,15 @@ private fun OsmMapView(trips: List<TripEntity>) {
             }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); mapView.onDetach() }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            runCatching {
+                savedZoom.value = mapView.zoomLevel.toFloat()
+                savedLat.value = mapView.mapCenter.latitude
+                savedLng.value = mapView.mapCenter.longitude
+            }
+            mapView.onDetach()
+        }
     }
 
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize()) { mv ->
@@ -172,7 +192,8 @@ private fun OsmMapView(trips: List<TripEntity>) {
                 outlinePaint.strokeWidth = 8f
             }
         }
-        if (points.isNotEmpty()) {
+        // 只有第一次进入（或被用户手动清空视角）时才自动缩放到全部足迹
+        if (points.isNotEmpty() && !restored) {
             mv.post {
                 runCatching { mv.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), false, 120) }
             }

@@ -3,6 +3,7 @@ package cn.traveljournal.app.ui.glass
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -234,7 +236,24 @@ fun GlassCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val base = modifier.liquidGlass(shape, tint, 1f, elevation)
-    Box(modifier = if (onClick != null) base.clickable { onClick() } else base, content = content)
+    if (onClick == null) {
+        Box(modifier = base, content = content)
+    } else {
+        // 按下时整块玻璃轻微回弹收缩，抬起弹回，点击手感更接近实体按键
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (pressed) 0.975f else 1f,
+            animationSpec = spring(dampingRatio = 0.52f, stiffness = 720f),
+            label = "glassCardPress"
+        )
+        Box(
+            modifier = base
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .clickable(interactionSource = interaction, indication = null) { onClick() },
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -404,4 +423,34 @@ fun LiquidTitle(text: String, subtitle: String? = null) {
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
         )
     }
+}
+
+
+/**
+ * 弹窗进场动画：Compose 的 Dialog 窗口是直接弹出来的，这里给内容补一段
+ * 「轻微放大 + 淡入」，看起来像是从玻璃面板里浮出来，而不是硬切。
+ */
+@Composable
+fun PopupEnter(content: @Composable () -> Unit) {
+    // 快照测试（Paparazzi）里没有动画帧，直接按最终状态渲染，避免截出空白弹窗
+    val inspecting = LocalInspectionMode.current
+    var shown by remember { mutableStateOf(inspecting) }
+    LaunchedEffect(Unit) { shown = true }
+    val scale by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.92f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 460f),
+        label = "popupScale"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(durationMillis = 170),
+        label = "popupAlpha"
+    )
+    Box(
+        Modifier.graphicsLayer {
+            scaleX = scale; scaleY = scale; this.alpha = alpha
+            // 缩放锚点保持在中心，避免弹窗看起来从左上角弹出来
+            transformOrigin = TransformOrigin(0.5f, 0.5f)
+        }
+    ) { content() }
 }

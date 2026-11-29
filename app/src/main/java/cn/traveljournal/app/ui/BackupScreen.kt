@@ -390,6 +390,7 @@ internal fun RestoreDialog(
     onPick: (RemoteBackup) -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
+        PopupEnter {
         GlassCard(
             Modifier
                 .fillMaxWidth()
@@ -402,7 +403,8 @@ internal fun RestoreDialog(
                 onDismiss = onDismiss, onPick = onPick
             )
         }
-    }
+    
+        }}
 }
 
 @Composable

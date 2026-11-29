@@ -411,6 +411,7 @@ fun TimeField(
         val minute = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
         val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
         Dialog(onDismissRequest = { showPicker = false }) {
+        PopupEnter {
             GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(28.dp), elevation = 26.dp) {
                 Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     // 窄屏上 TimePicker 固定宽度会顶出卡片，允许横向滚动
@@ -436,7 +437,8 @@ fun TimeField(
                     }
                 }
             }
-        }
+        
+        }}
     }
 }
 

@@ -33,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import cn.traveljournal.app.data.local.TripEntity
 import cn.traveljournal.app.ui.glass.GlassButton
+import cn.traveljournal.app.ui.glass.PopupEnter
 import cn.traveljournal.app.ui.glass.GlassCard
 import cn.traveljournal.app.ui.glass.SquircleShape
 import cn.traveljournal.app.ui.i18n.LocalStrings
@@ -81,6 +82,7 @@ fun ShareSheet(trips: List<TripEntity>, onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss) {
+        PopupEnter {
         GlassCard(
             Modifier.fillMaxWidth().heightIn(max = 700.dp),
             shape = SquircleShape(28.dp),
@@ -157,7 +159,8 @@ fun ShareSheet(trips: List<TripEntity>, onDismiss: () -> Unit) {
                 }
             }
         }
-    }
+    
+        }}
 }
 
 /** 样式选择行，抽出来便于截图预览 */

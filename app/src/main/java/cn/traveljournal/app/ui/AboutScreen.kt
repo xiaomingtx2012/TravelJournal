@@ -292,6 +292,7 @@ internal fun LanguageDialog(
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
+        PopupEnter {
         GlassCard(
             Modifier.fillMaxWidth(),
             shape = SquircleShape(28.dp),
@@ -299,7 +300,8 @@ internal fun LanguageDialog(
         ) {
             LanguageDialogContent(current = current, onPick = onPick, onDismiss = onDismiss)
         }
-    }
+    
+        }}
 }
 
 /** 弹窗本体，抽出来便于 UI 快照测试 */
@@ -457,6 +459,7 @@ private fun UpdateDialog(
     onOpenPage: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
+        PopupEnter {
         GlassCard(
             Modifier
                 .fillMaxWidth()
@@ -473,7 +476,8 @@ private fun UpdateDialog(
             )
             }
         }
-    }
+    
+        }}
 }
 
 /** 弹窗本体，抽出来便于 UI 快照测试 */

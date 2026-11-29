@@ -110,23 +110,42 @@ object UpdateChecker {
     internal fun pickRelease(all: List<GitHubRelease>, allowPrerelease: Boolean): GitHubRelease? =
         if (allowPrerelease) all.firstOrNull() else all.firstOrNull { !it.prerelease }
 
-    /** 语义化版本比较：2.1.0 > 2.0.10 判定正确（逐段数值比较） */
+    /** 语义化版本比较：2.1.0 > 2.0.10、2.1.3-beta2 > 2.1.3-beta、2.1.3 > 2.1.3-beta2 */
     fun compareVersion(a: String, b: String): Int {
-        fun parts(s: String) = s.split('.', '-', '+')
-            .mapNotNull { chunk -> chunk.takeWhile { it.isDigit() }.toIntOrNull() }
-        val pa = parts(a)
-        val pb = parts(b)
-        val n = maxOf(pa.size, pb.size)
+        val pa = parseVersion(a)
+        val pb = parseVersion(b)
+        val n = maxOf(pa.nums.size, pb.nums.size)
         for (i in 0 until n) {
-            val x = pa.getOrElse(i) { 0 }
-            val y = pb.getOrElse(i) { 0 }
+            val x = pa.nums.getOrElse(i) { 0 }
+            val y = pb.nums.getOrElse(i) { 0 }
             if (x != y) return x.compareTo(y)
         }
-        // 主版本号相同：正式版高于同名预发布版（2.1.1 > 2.1.1-beta）
-        val preA = isPrerelease(a)
-        val preB = isPrerelease(b)
-        if (preA != preB) return if (preA) -1 else 1
-        return 0
+        // 主版本相同：正式版 > rc > beta > alpha，同类之间按序号（beta2 > beta1 > beta）
+        val ra = prereleaseRank(pa.kind)
+        val rb = prereleaseRank(pb.kind)
+        if (ra != rb) return ra.compareTo(rb)
+        return pa.preNum.compareTo(pb.preNum)
+    }
+
+    private data class Parsed(val nums: List<Int>, val kind: String?, val preNum: Int)
+
+    private fun parseVersion(v: String): Parsed {
+        val s = v.trim().removePrefix("v").removePrefix("V").lowercase()
+        val nums = Regex("""\d+(?:\.\d+)*""").find(s)?.value
+            ?.split('.')?.mapNotNull { it.toIntOrNull() } ?: emptyList()
+        val kind = Regex("""(alpha|beta|rc)""").find(s)?.value
+        // beta2 / beta.2 / beta-2 都认，缺省算第 1 个（beta == beta1）
+        val preNum = Regex("""(?:alpha|beta|rc)[.\-_ ]?(\d+)""").find(s)
+            ?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        return Parsed(nums, kind, preNum)
+    }
+
+    private fun prereleaseRank(kind: String?): Int = when (kind) {
+        null -> 3      // 正式版
+        "rc" -> 2
+        "beta" -> 1
+        "alpha" -> 0
+        else -> 0
     }
 
     private fun isPrerelease(v: String): Boolean {

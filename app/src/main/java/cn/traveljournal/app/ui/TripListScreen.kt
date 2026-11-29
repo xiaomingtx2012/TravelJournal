@@ -3,6 +3,7 @@ package cn.traveljournal.app.ui
 import android.widget.Toast
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import cn.traveljournal.app.ui.glass.SquircleShape
 import cn.traveljournal.app.ui.i18n.LocalStrings
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TripListScreen(
     repo: TripRepository,
@@ -108,6 +110,9 @@ fun TripListScreen(
                 ) {
                     items(trips, key = { it.id }) { t ->
                         TripGlassCard(
+                            modifier = Modifier.animateItemPlacement(
+                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)
+                            ),
                             t = t,
                             photo = photosByTrip[t.id]?.firstOrNull()?.path,
                             photoCount = photosByTrip[t.id]?.size ?: 0,
@@ -162,13 +167,14 @@ fun TripGlassCard(
     photoCount: Int = 0,
     onClick: () -> Unit,
     onPhotoClick: (String) -> Unit = {},
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
     val km = distanceKm(t.fromLat, t.fromLng, t.toLat, t.toLng)
     val isFlight = t.type == "flight"
     val accent = if (isFlight) IOSBlue else IOSGreen
-    GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(26.dp), elevation = 14.dp, onClick = onClick) {
+    GlassCard(Modifier.fillMaxWidth().then(modifier), shape = SquircleShape(26.dp), elevation = 14.dp, onClick = onClick) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically

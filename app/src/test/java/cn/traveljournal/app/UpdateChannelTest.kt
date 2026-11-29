@@ -52,4 +52,14 @@ class UpdateChannelTest {
         assertTrue(UpdateChecker.compareVersion("2.1.3", "2.1.3-beta") > 0)
         assertEquals(0, UpdateChecker.compareVersion("2.1.2", "2.1.2"))
     }
+
+    @Test
+    fun prereleaseSequenceIsOrdered() {
+        // beta2 必须比 beta 新，否则同版本的第二轮测试包推不出去
+        assertTrue(UpdateChecker.compareVersion("2.1.3-beta2", "2.1.3-beta") > 0)
+        assertTrue(UpdateChecker.compareVersion("2.1.3-beta10", "2.1.3-beta9") > 0)
+        assertTrue(UpdateChecker.compareVersion("2.1.3", "2.1.3-beta2") > 0)
+        assertTrue(UpdateChecker.compareVersion("2.1.3-rc1", "2.1.3-beta2") > 0)
+        assertEquals(0, UpdateChecker.compareVersion("2.1.3-beta1", "2.1.3-beta"))
+    }
 }
