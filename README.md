@@ -24,6 +24,8 @@
   <img src="docs/screenshots/agreement.png" width="24%" alt="用户协议">
   <img src="docs/screenshots/language.png" width="24%" alt="语言切换">
   <img src="docs/screenshots/about-en.png" width="24%" alt="英文界面">
+  <img src="docs/screenshots/perf.png" width="24%" alt="性能自检">
+  <img src="docs/screenshots/levels.png" width="24%" alt="三档画质">
 </p>
 
 <p align="left">
