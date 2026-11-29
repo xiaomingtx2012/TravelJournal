@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -126,6 +125,8 @@ fun NavDock(
     val glow = remember { Animatable(0f) }      // 指尖光晕 0..1
     val jelly = remember { mutableFloatStateOf(0f) }
     var glowAt by remember { mutableStateOf(Offset.Zero) }
+    // 手势块会被 pointerInput 缓存，读它才能拿到"当前"选中项而不是按下时的那一份
+    val currentSelected by rememberUpdatedState(selectedIndex)
 
     val travel: AnimationSpec<Float> = if (smooth) {
         tween(170, easing = FastOutSlowInEasing)
@@ -168,20 +169,17 @@ fun NavDock(
         val barW = minOf((items.size * CELL_MAX + BAR_PAD * 4).dp, maxWidth - (EDGE_MARGIN * 2).dp)
         val cellW = (barW - (BAR_PAD * 2).dp) / items.size
         val barH = BAR_H.dp
-        var widthPx by remember { mutableIntStateOf(0) }
-
         Box(
             Modifier
                 .width(barW)
                 .height(barH)
-                .onSizeChanged { widthPx = it.width }
                 // 按下时整条轻微膨胀，抬起弹回（iOS 的 tab bar 按下会整块"呼吸"一下）
                 .graphicsLayer {
                     val s = if (smooth) 1f else 1f + 0.058f * swell.value
                     scaleX = s
                     scaleY = s
                 }
-                .pointerInput(items.size, level) {
+                .pointerInput(items.size, level, barW) {
                     val padPx = BAR_PAD.dp.toPx()
                     val cellPx = (size.width - padPx * 2) / items.size
                     val lastIdx = items.size - 1
@@ -253,7 +251,7 @@ fun NavDock(
                         if (rich) {
                             scope.launch { glow.animateTo(0f, tween(520)) }
                         }
-                        if (target != selectedIndex) {
+                        if (target != currentSelected) {
                             onSelect(target)
                         } else {
                             // 拖回原格：LaunchedEffect 不会触发，手动收回
