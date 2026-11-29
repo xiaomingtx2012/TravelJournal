@@ -8,6 +8,7 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 /** GitHub Release 资产（我们只关心 APK） */
@@ -28,9 +29,13 @@ data class GitHubRelease(
 )
 
 interface GitHubApi {
-    /** 最新正式版；仓库不存在或无 Release 时返回 404 */
-    @GET("repos/xiaomingtx2012/TravelJournal/releases/latest")
-    suspend fun latestRelease(): GitHubRelease
+    /**
+     * 最近的若干个 Release，按发布时间倒序，**包含预发布**。
+     * 只有这样才能在「手动检查更新」时看到 beta；用 /releases/latest 会永远跳过 beta。
+     * 仓库不存在或无 Release 时返回空列表。
+     */
+    @GET("repos/xiaomingtx2012/TravelJournal/releases")
+    suspend fun releases(@Query("per_page") perPage: Int = 8): List<GitHubRelease>
 }
 
 /**
@@ -78,15 +83,17 @@ object UpdateChecker {
      */
     suspend fun check(force: Boolean = false): Result? = withContext(Dispatchers.IO) {
         runCatching {
-            val r = api.latestRelease()
-            val latest = r.tagName.removePrefix("v").removePrefix("V").trim()
             val current = BuildConfig.VERSION_NAME
             // 预发布版（beta）不主动推给正式版用户；用户手动点「检查更新」或自己就在 beta 通道时才提示
             val allowPrerelease = force || isPrerelease(current)
+            val all = api.releases().filter { it.tagName.isNotBlank() }
+            val r = pickRelease(all, allowPrerelease) ?: return@runCatching null
+
+            val latest = r.tagName.removePrefix("v").removePrefix("V").trim()
             Result(
                 latestVersion = latest,
                 currentVersion = current,
-                hasUpdate = (allowPrerelease || !r.prerelease) && compareVersion(latest, current) > 0,
+                hasUpdate = compareVersion(latest, current) > 0,
                 notes = (r.body ?: "").trim(),
                 pageUrl = r.htmlUrl,
                 apkUrl = r.assets?.firstOrNull {
@@ -95,6 +102,13 @@ object UpdateChecker {
             )
         }.getOrNull()
     }
+
+    /**
+     * 从 releases 列表里挑出用于比较的那一版。
+     * @param allowPrerelease 允许 beta 时取最新一条（可能就是 beta），否则取最新一条正式版
+     */
+    internal fun pickRelease(all: List<GitHubRelease>, allowPrerelease: Boolean): GitHubRelease? =
+        if (allowPrerelease) all.firstOrNull() else all.firstOrNull { !it.prerelease }
 
     /** 语义化版本比较：2.1.0 > 2.0.10 判定正确（逐段数值比较） */
     fun compareVersion(a: String, b: String): Int {
