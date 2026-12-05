@@ -55,14 +55,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.traveljournal.app.data.GlassLevel
 import cn.traveljournal.app.data.TripRepository
+import cn.traveljournal.app.data.canTear
 import cn.traveljournal.app.data.distanceKm
+import cn.traveljournal.app.data.isTorn
 import cn.traveljournal.app.data.local.TripEntity
+import cn.traveljournal.app.data.ticketNo
 import cn.traveljournal.app.ui.glass.*
 import cn.traveljournal.app.ui.i18n.AppLanguage
 import cn.traveljournal.app.ui.i18n.LangRuntime
 import cn.traveljournal.app.ui.i18n.LocalStrings
+import cn.traveljournal.app.ui.ticket.TicketBoxView
+import cn.traveljournal.app.ui.ticket.TicketGlyph
+import cn.traveljournal.app.ui.ticket.TicketTearSheet
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+/** 列表的三个视图：全部 / 待检票 / 集票箱 */
+private enum class TripFilter { All, Upcoming, Box }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -83,18 +92,40 @@ fun TripListScreen(
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<TripEntity?>(null) }
+    var filter by remember { mutableStateOf(TripFilter.All) }
+    var pendingTear by remember { mutableStateOf<TripEntity?>(null) }
+    var pendingTakeBack by remember { mutableStateOf<TripEntity?>(null) }
 
     val totalKm = trips.sumOf { distanceKm(it.fromLat, it.fromLng, it.toLat, it.toLng) }
     val words = query.trim()
-    val filtered = remember(trips, words) {
-        if (words.isEmpty()) trips else trips.filter {
+
+    // 「待检票」= 还没到点、也还没撕；「集票箱」= 撕过的。
+    // 时间只在这里取一次：一次列表里前后判定的口径必须一致，不能滚一行变一个结果。
+    val now = remember { System.currentTimeMillis() }
+    val upcoming = remember(trips, now) { trips.filter { it.canTear(now) } }
+    val boxed = remember(trips) { trips.filter { it.isTorn } }
+    val hasTickets = upcoming.isNotEmpty() || boxed.isNotEmpty()
+
+    val base = when (filter) {
+        TripFilter.All -> trips
+        TripFilter.Upcoming -> upcoming
+        TripFilter.Box -> boxed
+    }
+    val filtered = remember(base, words) {
+        if (words.isEmpty()) base else base.filter {
             it.fromName.contains(words, true) || it.toName.contains(words, true) ||
                 it.number.contains(words, true) || it.note.contains(words, true) ||
                 it.date.contains(words)
         }
     }
-    // trips 本身就是按日期倒序出来的，groupBy 会保持这个顺序
-    val groups = remember(filtered) { filtered.groupBy { it.date.take(7) } }
+    // 列表本身就是按日期倒序出来的，groupBy 会保持这个顺序
+    val groups = remember(base, filtered) { filtered.groupBy { it.date.take(7) } }
+
+    // 撕掉最后一张待检票的票之后，自动跳到票箱，让"票落进去"这件事有个下文
+    LaunchedEffect(upcoming.size, boxed.size) {
+        if (filter == TripFilter.Upcoming && upcoming.isEmpty()) filter = TripFilter.Box
+        if (!hasTickets && filter != TripFilter.All) filter = TripFilter.All
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -132,10 +163,49 @@ fun TripListScreen(
                 }
             }
 
+            // 有票可撕、或者票箱里已经有东西，才出现这三个切换；
+            // 全是过去行程的时候不占地方，也不制造"还有个空票箱"的错觉
+            if (!searching && hasTickets) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlassTag(s.filterAll, filter == TripFilter.All) { filter = TripFilter.All }
+                    if (upcoming.isNotEmpty()) {
+                        GlassTag(
+                            "${s.filterUpcoming} ${upcoming.size}",
+                            filter == TripFilter.Upcoming
+                        ) { filter = TripFilter.Upcoming }
+                    }
+                    if (boxed.isNotEmpty()) {
+                        GlassTag(
+                            "${s.filterBox} ${boxed.size}",
+                            filter == TripFilter.Box
+                        ) { filter = TripFilter.Box }
+                    }
+                }
+            }
+
             when {
+                filter == TripFilter.Box -> TicketBoxView(
+                    trips = filtered,
+                    onOpen = { pendingTakeBack = it },
+                    modifier = Modifier.fillMaxSize()
+                )
+
                 trips.isEmpty() -> EmptyState(
                     title = s.emptyTitle,
                     body = s.emptyBody,
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    action = onAdd,
+                    actionText = s.addTrip
+                )
+
+                base.isEmpty() -> EmptyState(
+                    title = s.noUpcomingTitle,
+                    body = s.noUpcomingBody,
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                     action = onAdd,
                     actionText = s.addTrip
@@ -167,8 +237,11 @@ fun TripListScreen(
                                 t = t,
                                 photo = photosByTrip[t.id]?.firstOrNull()?.path,
                                 photoCount = photosByTrip[t.id]?.size ?: 0,
+                                pending = t.canTear(now),
+                                collectedNo = if (t.isTorn) ticketNo(t.id) else null,
                                 onClick = { onEdit(t.id) },
                                 onPhotoClick = { path -> viewing = path },
+                                onTear = { pendingTear = t },
                                 onDelete = { pendingDelete = t }
                             )
                         }
@@ -223,6 +296,39 @@ fun TripListScreen(
                 scope.launch { repo.delete(id) }
             },
             onDismiss = { pendingDelete = null }
+        )
+    }
+
+    // 检票：全屏登机牌，撕完正票落进集票箱
+    pendingTear?.let { target ->
+        TicketTearSheet(
+            trip = target,
+            boxCount = boxed.count { it.id != target.id },
+            onDismiss = { pendingTear = null },
+            onTorn = { scope.launch { repo.tearTicket(target.id) } },
+            onOpenBox = {
+                pendingTear = null
+                filter = TripFilter.Box
+            }
+        )
+    }
+
+    // 从票箱里取回：变回待检票，可以重新撕
+    pendingTakeBack?.let { target ->
+        GlassConfirmDialog(
+            title = s.takeBack,
+            body = s.takeBackBody("${target.fromName} → ${target.toName}"),
+            confirmText = s.takeBack,
+            cancelText = s.cancel,
+            danger = false,
+            onConfirm = {
+                pendingTakeBack = null
+                scope.launch {
+                    repo.untieTicket(target.id)
+                    Toast.makeText(ctx, s.tookBack, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { pendingTakeBack = null }
         )
     }
 }
@@ -401,8 +507,11 @@ fun TripGlassCard(
     t: TripEntity,
     photo: String? = null,
     photoCount: Int = 0,
+    pending: Boolean = false,
+    collectedNo: String? = null,
     onClick: () -> Unit,
     onPhotoClick: (String) -> Unit = {},
+    onTear: () -> Unit = {},
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -473,6 +582,12 @@ fun TripGlassCard(
                         )
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (pending) {
+                            DropdownMenuItem(
+                                text = { Text(s.tearTicket, fontSize = 14.sp) },
+                                onClick = { menu = false; onTear() }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(s.editTrip, fontSize = 14.sp) },
                             onClick = { menu = false; onClick() }
@@ -504,10 +619,18 @@ fun TripGlassCard(
                     add("${String.format(Locale.US, "%,.0f", km)} km")
                 }.joinToString("  ·  ")
                 Text(
-                    meta, fontSize = 11.5.sp, lineHeight = 16.sp,
+                    meta, modifier = Modifier.weight(1f, fill = false), fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
+                if (pending) {
+                    Spacer(Modifier.width(8.dp))
+                    TicketPill(s.ticketPending, accent) { onTear() }
+                } else if (collectedNo != null) {
+                    Spacer(Modifier.width(8.dp))
+                    TicketPill("#$collectedNo", MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                }
             }
             if (t.note.isNotBlank()) {
                 Spacer(Modifier.height(5.dp))
@@ -518,5 +641,30 @@ fun TripGlassCard(
                 )
             }
         }
+    }
+}
+
+/* ---------------- 票根角标 ---------------- */
+
+/**
+ * 卡片右下角的小票根：还没出发时是一枚可点的「待检票」，
+ * 撕过之后变成淡淡的票号，提醒这张票已经在箱子里。
+ */
+@Composable
+private fun TicketPill(text: String, color: Color, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.11f))
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 9.dp, vertical = 4.5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TicketGlyph(color, Modifier.size(13.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp,
+            color = color.copy(alpha = 0.95f), maxLines = 1
+        )
     }
 }

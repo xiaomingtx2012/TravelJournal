@@ -68,6 +68,33 @@ interface Strings {
     val deleteTripTitle: String
     fun deleteTripBody(route: String): String
 
+    // 检票与集票箱
+    val filterAll: String
+    val filterUpcoming: String
+    val filterBox: String
+    val tearTicket: String
+    val ticketPending: String
+    val ticketBoxTitle: String
+    fun ticketBoxSubtitle(count: Int): String
+    val ticketBoxEmptyTitle: String
+    val ticketBoxEmptyBody: String
+    val noUpcomingTitle: String
+    val noUpcomingBody: String
+    val tearHint: String
+    val tearHintMore: String
+    val tearHintRelease: String
+    val tornTitle: String
+    fun tornBody(route: String): String
+    val openTicketBox: String
+    val doneWord: String
+    val stubLabel: String
+    val passLabelFlight: String
+    val passLabelTrain: String
+    fun tornAtLabel(day: String): String
+    val takeBack: String
+    fun takeBackBody(route: String): String
+    val tookBack: String
+
     // 新增 / 编辑行程
     val newTrip: String
     val editTrip: String
@@ -280,6 +307,32 @@ object ZhStrings : Strings {
     override fun monthTrips(count: Int) = "$count 段"
     override val deleteTripTitle = "删除这段行程？"
     override fun deleteTripBody(route: String) = "「$route」会从本机和云端一起移除，删除后无法恢复。"
+
+    override val filterAll = "全部"
+    override val filterUpcoming = "待检票"
+    override val filterBox = "集票箱"
+    override val tearTicket = "检票"
+    override val ticketPending = "待检票"
+    override val ticketBoxTitle = "集票箱"
+    override fun ticketBoxSubtitle(count: Int) = "$count 张票根 · 每一张都去过一个地方"
+    override val ticketBoxEmptyTitle = "票箱还是空的"
+    override val ticketBoxEmptyBody = "在「待检票」里撕下一张副票，\n剩下的正票就会收进这里。"
+    override val noUpcomingTitle = "没有待检票的行程"
+    override val noUpcomingBody = "新建一段还没出发的行程，\n就能在这里检票、撕下副票。"
+    override val tearHint = "按住右侧副票，向右滑动"
+    override val tearHintMore = "再撕开一点…"
+    override val tearHintRelease = "松手，撕下存根"
+    override val tornTitle = "存根已撕下"
+    override fun tornBody(route: String) = "「$route」的正票已经收进集票箱，\n登机前记得再看一眼时刻。"
+    override val openTicketBox = "打开票箱"
+    override val doneWord = "完成"
+    override val stubLabel = "存根"
+    override val passLabelFlight = "登机牌"
+    override val passLabelTrain = "车票"
+    override fun tornAtLabel(day: String) = "收于 $day"
+    override val takeBack = "取回"
+    override fun takeBackBody(route: String) = "「$route」的票根会从集票箱里拿出来，重新变成待检票。"
+    override val tookBack = "已取回，可以重新检票"
 
     override val newTrip = "新行程"
     override val editTrip = "编辑行程"
@@ -515,6 +568,33 @@ object EnStrings : Strings {
     override fun monthTrips(count: Int) = if (count == 1) "1 trip" else "$count trips"
     override val deleteTripTitle = "Delete this trip?"
     override fun deleteTripBody(route: String) = "\u201C$route\u201D will be removed from this device and the cloud. This can't be undone."
+
+    override val filterAll = "All"
+    override val filterUpcoming = "To board"
+    override val filterBox = "Ticket box"
+    override val tearTicket = "Check in"
+    override val ticketPending = "To board"
+    override val ticketBoxTitle = "Ticket box"
+    override fun ticketBoxSubtitle(count: Int) =
+        if (count == 1) "1 stub · every one went somewhere" else "$count stubs · every one went somewhere"
+    override val ticketBoxEmptyTitle = "The box is empty"
+    override val ticketBoxEmptyBody = "Tear a stub off under \"To board\"\nand the rest of the ticket lands here."
+    override val noUpcomingTitle = "Nothing to board"
+    override val noUpcomingBody = "Add a trip that hasn't departed yet\nand you can check in and tear a stub here."
+    override val tearHint = "Hold the stub and slide it right"
+    override val tearHintMore = "A little further…"
+    override val tearHintRelease = "Let go to tear it off"
+    override val tornTitle = "Stub torn off"
+    override fun tornBody(route: String) = "The ticket for \u201C$route\u201D is now in your ticket box.\nDouble-check the time before you board."
+    override val openTicketBox = "Open the box"
+    override val doneWord = "Done"
+    override val stubLabel = "STUB"
+    override val passLabelFlight = "Boarding pass"
+    override val passLabelTrain = "Rail ticket"
+    override fun tornAtLabel(day: String) = "Kept $day"
+    override val takeBack = "Take back"
+    override fun takeBackBody(route: String) = "The stub for \u201C$route\u201D will leave the box and become boardable again."
+    override val tookBack = "Taken back — you can tear it again"
 
     override val newTrip = "New trip"
     override val editTrip = "Edit trip"

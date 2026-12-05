@@ -17,6 +17,10 @@ interface TripDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(trip: TripEntity)
 
+    /** 撕票 / 取回：只动这两个字段，避免整行覆盖掉同步过来的新数据 */
+    @Query("UPDATE trips SET tornAt = :at, updatedAt = :at WHERE id = :id")
+    suspend fun setTornAt(id: String, at: Long)
+
     @Query("DELETE FROM trips WHERE id = :id")
     suspend fun deleteById(id: String)
 

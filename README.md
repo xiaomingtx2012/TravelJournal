@@ -35,6 +35,13 @@
 </p>
 
 <p align="left">
+  <img src="docs/screenshots/ticket-checkin.png" width="24%" alt="检票·登机牌">
+  <img src="docs/screenshots/ticket-torn.png" width="24%" alt="撕下副票">
+  <img src="docs/screenshots/ticket-done.png" width="24%" alt="存根已撕下">
+  <img src="docs/screenshots/ticket-box.png" width="24%" alt="集票箱">
+</p>
+
+<p align="left">
   <img src="docs/screenshots/navdock.png" width="24%" alt="底部导航栏">
   <img src="docs/screenshots/navdock-dark.png" width="24%" alt="底部导航栏·深色">
   <img src="docs/screenshots/share-styles.png" width="24%" alt="分享样式">
@@ -63,6 +70,8 @@
 - **足迹分享卡片** —— 四种样式（深蓝航线 / 午夜金线 / 纸白极简 / 日落暖霞），实时预览后再分享
 - **丝滑转场** —— 标签切换按方向推移淡入，子页推入返回、弹窗浮出，卡片按压缩放，列表增删平滑让位；流畅档自动退化为纯淡入
 - **iOS 26 悬浮标签栏** —— 按 FlClash 规格复刻：药丸透镜跟手滑动、按下抬升放大、果冻形变、指尖光晕、逐格触感
+- **检票 · 撕副票** —— 还没出发的行程可以拉出一张登机牌：右滑撕下存根，正票缩小落进集票箱，全程跟手、逐格触感
+- **集票箱** —— 撕下来的票根按 id 稳定倾斜地贴成一面墙，带票号、撕口与收藏日期，点开可以取回重新检票
 - **按月自动分组** —— 列表顶部是玻璃月份标签，同一个月内的行程归在一起，滚到哪个月一眼就知道
 - **就地搜索** —— 点标题右侧的放大镜，按站名、航班号、车次或日期筛，边打边筛
 - **长按不再误删** —— 卡片右上角的菜单里才有删除，且会先弹确认；出发地与目的地分两行排布，长站名不再被截断
@@ -73,6 +82,23 @@
 - **中英双语** —— 「我的 → 语言」一键切换简体中文 / English，界面即时生效、无需重启，选择会持久保存
 - **完全离线可用** —— Room 本地数据库，断网照常记录查看
 - **深色模式** —— 黑玻璃质感自动适配系统主题
+
+## 检票 · 撕票 · 集票箱
+
+行程如果还没出发，它在列表里会多一枚「待检票」小票根。点进去是一张按行程生成的登机牌 / 车票：
+
+- 左边正票、右边副票，中间一条齿孔撕线；票号、条码、站名缩写都由行程 id 稳定派生，同一条行程每次打开长得一模一样
+- 按住副票往右拖，纸会跟手走、撕线处的锯齿随进度长出来，越过 55%（或者拖动一段后快速一甩）就判定为撕开
+- 松手后副票带着旋转飞出屏幕，正票缩小、下落，掉进底部那只开了口的集票箱，落定时触发一次触感
+- 撕过的行程在列表里显示票号，可随时从「集票箱」里取回，重新变回待检票
+
+| 细节 | 做法 |
+|---|---|
+| 撕口形状 | 自绘 `TicketPieceShape`：外侧三角圆角、内侧锯齿，振幅为 0 时两片严丝合缝拼成一张整卡 |
+| 拖动 | `awaitEachGesture` + `VelocityTracker`；越过 1.15 倍副票宽度后加阻尼，像拉一根有弹性的纸 |
+| 落点 | 正票与箱口的位置在布局阶段实测，用真实距离算位移，不写死 dp |
+| 票根墙 | 两列网格，每张按 `id` 哈希稳定倾斜 ±2.4°，撕过的那一侧保留锯齿 |
+| 数据 | 行程表新增 `tornAt`（0 表示未撕），数据库升到 v3，旧备份恢复时自动补 0 |
 
 ## 技术栈
 
@@ -100,6 +126,7 @@ app/src/main/java/cn/traveljournal/app/
 │   ├── SecretBox.kt             密码的 Keystore AES-GCM 加密
 │   ├── PhotoStore.kt            照片压缩落盘与缩略图解码（仅本机）
 │   ├── TripJson.kt              旧备份/旧同步数据的字段补齐
+│   ├── Ticket.kt                票根逻辑：可撕判定、票号/条码/站名缩写、撕票阈值
 │   └── TripRepository.kt        仓库层（本地 + 云端 + 照片）
 └── ui/
     ├── Theme.kt                 主题与配色
@@ -114,6 +141,11 @@ app/src/main/java/cn/traveljournal/app/
     ├── PhotoUi.kt               照片缩略图与全屏查看
     ├── TimeUtil.kt              HH:mm 输入校验与补零
     ├── i18n/Strings.kt          中英文案表 + LocalStrings
+    ├── ticket/
+    │   ├── TicketArt.kt         票面纸张、撕口形状、条码、票根图标与集票箱插画
+    │   ├── BoardingPass.kt      可撕的登机牌 / 车票
+    │   ├── TicketTearSheet.kt   检票面板：手势、甩飞、落入票箱
+    │   └── TicketBoxView.kt     集票箱：票根墙与空状态
     └── glass/
         ├── Glass.kt             液态玻璃组件库（三档画质）
         └── NavDock.kt           iOS 26 悬浮标签栏（FlClash 规格复刻）

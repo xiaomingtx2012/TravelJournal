@@ -31,6 +31,10 @@ internal object TripJson {
         if (!o.has("updatedAt") || o.get("updatedAt").isJsonNull) {
             o.addProperty("updatedAt", 0L)
         }
+        // 2.2.1 之前没有撕票字段，旧备份恢复后应该是「还没撕」
+        if (!o.has("tornAt") || o.get("tornAt").isJsonNull) {
+            o.addProperty("tornAt", 0L)
+        }
     }
 
     fun sanitize(trips: List<TripEntity>): List<TripEntity> = trips.mapNotNull { t ->

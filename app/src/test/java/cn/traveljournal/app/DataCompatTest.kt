@@ -30,6 +30,8 @@ class DataCompatTest {
         assertEquals(0, clean[0].arriveDayOffset)
         assertEquals("", clean[0].note)
         assertEquals("G1", clean[0].number)
+        // 2.2.1 之前没有撕票字段，恢复后应该还是「待检票」
+        assertEquals(0L, clean[0].tornAt)
     }
 
     @Test

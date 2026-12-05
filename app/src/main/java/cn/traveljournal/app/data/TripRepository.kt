@@ -34,6 +34,12 @@ class TripRepository(context: Context) {
 
     suspend fun save(trip: TripEntity) = dao.upsert(trip.copy(updatedAt = System.currentTimeMillis()))
 
+    /** 撕下副票：正票进集票箱。时间戳同时写进 updatedAt，云同步才知道这条改过 */
+    suspend fun tearTicket(id: String) = dao.setTornAt(id, System.currentTimeMillis())
+
+    /** 从集票箱里取回，重新变成待检票状态 */
+    suspend fun untieTicket(id: String) = dao.setTornAt(id, 0)
+
     suspend fun delete(id: String) {
         dao.deleteById(id)
         deletePhotosOf(id)
