@@ -229,6 +229,34 @@ class TicketSnapshotTest {
     }
 
     @Test
+    fun shareSheetDarkBoard() = board(dark = true) {
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 70.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                repeat(4) { i ->
+                    cn.traveljournal.app.ui.TripGlassCard(
+                        if (i % 2 == 0) flight.copy(id = "d$i") else train.copy(id = "d$i"),
+                        onClick = {}, onDelete = {}
+                    )
+                }
+            }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+            Box(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                ShareSheetCard(
+                    style = ShareStyle.MIDNIGHT,
+                    onPickStyle = {}, preview = null, generating = false,
+                    onShare = {}, onDismiss = {}
+                )
+            }
+        }
+    }
+
+    @Test
     fun ticketBoxEmptyBoard() = board(dark = false) {
         TicketBoxView(trips = emptyList(), onOpen = {}, modifier = Modifier.fillMaxSize())
     }
