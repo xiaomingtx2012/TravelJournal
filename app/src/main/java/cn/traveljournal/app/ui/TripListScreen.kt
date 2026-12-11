@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -64,6 +65,7 @@ import cn.traveljournal.app.ui.glass.*
 import cn.traveljournal.app.ui.i18n.AppLanguage
 import cn.traveljournal.app.ui.i18n.LangRuntime
 import cn.traveljournal.app.ui.i18n.LocalStrings
+import cn.traveljournal.app.ui.ticket.TicketBoxArt
 import cn.traveljournal.app.ui.ticket.TicketBoxView
 import cn.traveljournal.app.ui.ticket.TicketGlyph
 import cn.traveljournal.app.ui.ticket.TicketTearSheet
@@ -163,12 +165,21 @@ fun TripListScreen(
                 }
             }
 
-            // 有票可撕、或者票箱里已经有东西，才出现这三个切换；
-            // 全是过去行程的时候不占地方，也不制造"还有个空票箱"的错觉
-            if (!searching && hasTickets) {
+            // 集票箱入口：常驻在主页，撕过的票有个明确去处，不用先猜到筛选里找
+            if (!searching && filter != TripFilter.Box && trips.isNotEmpty()) {
+                TicketBoxEntry(
+                    count = boxed.size,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 2.dp),
+                    onClick = { filter = TripFilter.Box }
+                )
+            }
+
+            // 「待检票」只在真有票可撕时出现；已经在票箱里时补一个选中的「集票箱」，
+            // 让当前停在哪一层有个交代，「全部」则是从票箱退回去的路
+            if (!searching && (hasTickets || filter == TripFilter.Box)) {
                 Row(
                     Modifier.fillMaxWidth()
-                        .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 10.dp),
+                        .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -179,11 +190,11 @@ fun TripListScreen(
                             filter == TripFilter.Upcoming
                         ) { filter = TripFilter.Upcoming }
                     }
-                    if (boxed.isNotEmpty()) {
+                    if (filter == TripFilter.Box) {
                         GlassTag(
                             "${s.filterBox} ${boxed.size}",
-                            filter == TripFilter.Box
-                        ) { filter = TripFilter.Box }
+                            true
+                        ) {}
                     }
                 }
             }
@@ -432,6 +443,51 @@ fun monthLabel(key: String): String {
             if (en) Locale.ENGLISH else Locale.SIMPLIFIED_CHINESE
         ).format(d)
     }.getOrDefault(key)
+}
+
+/* ---------------- 集票箱入口 ---------------- */
+
+/**
+ * 主页上的集票箱入口。
+ *
+ * 撕票是个动作，动作要有落点：撕完抬头就能看见箱子里多了几张。
+ * 箱子空着的时候它也在这儿，顺手说明「票最后会去哪」。
+ */
+@Composable
+internal fun TicketBoxEntry(
+    count: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val s = LocalStrings.current
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier
+            .fillMaxWidth()
+            .liquidGlass(SquircleShape(24.dp), elevation = 10.dp, cornerRadiusPx = 24f)
+            .clickable(onClick = onClick)
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TicketBoxArt(IOSBlue, Modifier.width(58.dp).height(44.dp), count = count)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                s.ticketBoxTitle, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp, color = ink, maxLines = 1
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (count > 0) s.boxCountLabel(count) else s.ticketBoxEmptyTitle,
+                fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1,
+                color = ink.copy(alpha = 0.5f)
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+            tint = ink.copy(alpha = 0.26f), modifier = Modifier.size(19.dp)
+        )
+    }
 }
 
 /* ---------------- 空状态 ---------------- */

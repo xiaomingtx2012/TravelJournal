@@ -33,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import cn.traveljournal.app.data.local.TripEntity
 import cn.traveljournal.app.ui.glass.GlassButton
+import cn.traveljournal.app.ui.glass.LocalSolidGlass
 import cn.traveljournal.app.ui.glass.PopupEnter
 import cn.traveljournal.app.ui.glass.GlassCard
 import cn.traveljournal.app.ui.glass.SquircleShape
@@ -47,7 +48,6 @@ fun ShareSheet(trips: List<TripEntity>, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val s = LocalStrings.current
     val scope = rememberCoroutineScope()
-    val textColor = MaterialTheme.colorScheme.onSurface
 
     var style by remember { mutableStateOf(ShareStyle.OCEAN) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
@@ -83,6 +83,38 @@ fun ShareSheet(trips: List<TripEntity>, onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = onDismiss) {
         PopupEnter {
+            ShareSheetCard(
+                style = style,
+                onPickStyle = { style = it },
+                preview = preview,
+                generating = generating,
+                onShare = { doShare() },
+                onDismiss = onDismiss
+            )
+        }
+    }
+}
+
+/**
+ * 面板本体。
+ *
+ * Dialog 是独立窗口，截图引擎抓不到，所以把内容拆出来单独渲染；
+ * 同时把「弹窗玻璃必须不透底」这条约束收在这里——背后是一整屏行程卡片，
+ * 半透的玻璃会把两层字叠在一起，看着很花。
+ */
+@Composable
+internal fun ShareSheetCard(
+    style: ShareStyle,
+    onPickStyle: (ShareStyle) -> Unit,
+    preview: Bitmap?,
+    generating: Boolean,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val s = LocalStrings.current
+    val textColor = MaterialTheme.colorScheme.onSurface
+
+    CompositionLocalProvider(LocalSolidGlass provides true) {
         GlassCard(
             Modifier.fillMaxWidth().heightIn(max = 700.dp),
             shape = SquircleShape(28.dp),
@@ -91,24 +123,30 @@ fun ShareSheet(trips: List<TripEntity>, onDismiss: () -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(s.shareSheetTitle, fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold, color = textColor)
+                        Text(
+                            s.shareSheetTitle, fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold, color = textColor
+                        )
                         Spacer(Modifier.height(2.dp))
-                        Text(s.shareStyleHint, fontSize = 11.5.sp,
-                            color = textColor.copy(alpha = 0.5f))
+                        Text(
+                            s.shareStyleHint, fontSize = 11.5.sp,
+                            color = textColor.copy(alpha = 0.5f)
+                        )
                     }
                     Box(
                         Modifier.size(30.dp).clip(RoundedCornerShape(50))
-                            .background(textColor.copy(alpha = 0.08f))
+                            .background(textColor.copy(alpha = 0.07f))
                             .clickable { onDismiss() },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Close, null, tint = textColor.copy(alpha = 0.6f),
-                            modifier = Modifier.size(15.dp))
+                        Icon(
+                            Icons.Default.Close, null, tint = textColor.copy(alpha = 0.6f),
+                            modifier = Modifier.size(15.dp)
+                        )
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
 
                 // 预览：按 3:4 显示，最大 330dp 高
                 Box(
@@ -119,10 +157,9 @@ fun ShareSheet(trips: List<TripEntity>, onDismiss: () -> Unit) {
                         .background(Color.Black.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    val bmp = preview
-                    if (bmp != null) {
+                    if (preview != null) {
                         Image(
-                            bitmap = bmp.asImageBitmap(),
+                            bitmap = preview.asImageBitmap(),
                             contentDescription = s.shareCard,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize()
@@ -144,23 +181,22 @@ fun ShareSheet(trips: List<TripEntity>, onDismiss: () -> Unit) {
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-
-                ShareStyleRow(current = style, onPick = { style = it })
-
                 Spacer(Modifier.height(14.dp))
+
+                ShareStyleRow(current = style, onPick = onPickStyle)
+
+                Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     GlassButton(s.cancel, onClick = onDismiss, modifier = Modifier.weight(1f))
                     GlassButton(
-                        s.shareAction, onClick = { doShare() },
+                        s.shareAction, onClick = onShare,
                         modifier = Modifier.weight(1.3f), accent = true,
                         enabled = !generating && preview != null
                     )
                 }
             }
         }
-    
-        }}
+    }
 }
 
 /** 样式选择行，抽出来便于截图预览 */

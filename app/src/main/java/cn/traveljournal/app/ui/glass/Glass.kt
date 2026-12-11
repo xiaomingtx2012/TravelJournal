@@ -86,6 +86,15 @@ fun squircle(radius: Dp = 28.dp, smoothing: Float = 0.62f): Shape = remember(rad
 /** 全局画质档位：低端机把模糊、噪点、色散整体关掉，避免掉帧 */
 val LocalGlassLevel = staticCompositionLocalOf { GlassLevel.BALANCED }
 
+/**
+ * 弹窗里的玻璃要「厚」一点。
+ *
+ * 页面上的卡片是半透的——背后是自己的背景光，透出来好看。
+ * 但弹窗背后压着一整屏行程卡片，字叠字就会糊成一片，所以弹窗内的玻璃
+ * 先铺一层近乎不透明的底，只保留高光、颗粒和边框这些玻璃特征。
+ */
+val LocalSolidGlass = staticCompositionLocalOf { false }
+
 fun Modifier.liquidGlass(
     shape: Shape = RoundedCornerShape(28.dp),
     tint: Color = Color.White,
@@ -96,6 +105,7 @@ fun Modifier.liquidGlass(
 ): Modifier = composed {
     val level = LocalGlassLevel.current
     val dark = isSystemInDarkTheme()
+    val solidGlass = LocalSolidGlass.current
 
     // 低端机把玻璃做"实"一点：透出的背景少，看起来依然干净，但不需要任何模糊
     val solid = when (level) {
@@ -120,6 +130,17 @@ fun Modifier.liquidGlass(
         )
         .clip(shape)
         .drawBehind {
+            // ⓪ 弹窗专用：一层近乎不透明的底，把背后的行程卡片彻底挡住
+            if (solidGlass) {
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(
+                            if (dark) Color(0xFF1A2130) else Color(0xFFFDFDFF),
+                            if (dark) Color(0xFF0F141D) else Color(0xFFF2F6FD)
+                        )
+                    )
+                )
+            }
             // ① 主材质：自上而下的通透渐变（玻璃本体）
             drawRect(
                 Brush.verticalGradient(
@@ -593,27 +614,29 @@ fun GlassConfirmDialog(
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         PopupEnter {
-            GlassCard(
-                Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                shape = SquircleShape(30.dp), elevation = 28.dp
-            ) {
-                Column(Modifier.fillMaxWidth().padding(22.dp)) {
-                    Text(
-                        title, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp, color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        body, fontSize = 13.5.sp, lineHeight = 20.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f)
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GlassButton(cancelText, onClick = onDismiss, modifier = Modifier.weight(1f))
-                        GlassButton(
-                            confirmText, onClick = onConfirm, modifier = Modifier.weight(1f),
-                            accent = !danger, danger = danger
+            CompositionLocalProvider(LocalSolidGlass provides true) {
+                GlassCard(
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                    shape = SquircleShape(30.dp), elevation = 28.dp
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp)) {
+                        Text(
+                            title, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp, color = MaterialTheme.colorScheme.onSurface
                         )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            body, fontSize = 13.5.sp, lineHeight = 20.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f)
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassButton(cancelText, onClick = onDismiss, modifier = Modifier.weight(1f))
+                            GlassButton(
+                                confirmText, onClick = onConfirm, modifier = Modifier.weight(1f),
+                                accent = !danger, danger = danger
+                            )
+                        }
                     }
                 }
             }

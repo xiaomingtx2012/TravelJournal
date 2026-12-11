@@ -78,6 +78,7 @@ interface Strings {
     fun ticketBoxSubtitle(count: Int): String
     val ticketBoxEmptyTitle: String
     val ticketBoxEmptyBody: String
+    fun boxCountLabel(count: Int): String
     val noUpcomingTitle: String
     val noUpcomingBody: String
     val tearHint: String
@@ -317,6 +318,7 @@ object ZhStrings : Strings {
     override fun ticketBoxSubtitle(count: Int) = "$count 张票根 · 每一张都去过一个地方"
     override val ticketBoxEmptyTitle = "票箱还是空的"
     override val ticketBoxEmptyBody = "在「待检票」里撕下一张副票，\n剩下的正票就会收进这里。"
+    override fun boxCountLabel(count: Int) = "$count 张票根"
     override val noUpcomingTitle = "没有待检票的行程"
     override val noUpcomingBody = "新建一段还没出发的行程，\n就能在这里检票、撕下副票。"
     override val tearHint = "按住右侧副票，向右滑动"
@@ -579,6 +581,7 @@ object EnStrings : Strings {
         if (count == 1) "1 stub · every one went somewhere" else "$count stubs · every one went somewhere"
     override val ticketBoxEmptyTitle = "The box is empty"
     override val ticketBoxEmptyBody = "Tear a stub off under \"To board\"\nand the rest of the ticket lands here."
+    override fun boxCountLabel(count: Int) = if (count == 1) "1 stub kept" else "$count stubs kept"
     override val noUpcomingTitle = "Nothing to board"
     override val noUpcomingBody = "Add a trip that hasn't departed yet\nand you can check in and tear a stub here."
     override val tearHint = "Hold the stub and slide it right"

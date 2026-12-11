@@ -1,14 +1,22 @@
 package cn.traveljournal.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import cn.traveljournal.app.data.local.TripEntity
 import cn.traveljournal.app.ui.AppTheme
+import cn.traveljournal.app.ui.ShareSheetCard
+import cn.traveljournal.app.ui.ShareStyle
 import cn.traveljournal.app.ui.glass.AuroraBackground
 import cn.traveljournal.app.ui.ticket.BoardingPass
 import cn.traveljournal.app.ui.ticket.TicketBoxView
@@ -142,6 +150,79 @@ class TicketSnapshotTest {
                 cn.traveljournal.app.ui.TripGlassCard(
                     train.copy(date = "2026-12-02"), collectedNo = "6export".let { "670215" },
                     onClick = {}, onDelete = {}
+                )
+            }
+        }
+    }
+
+    /** 主页：标题下就是集票箱入口，撕过的票有个明确落点 */
+    @Test
+    fun homeBoxEntryBoard() = board(dark = false) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                cn.traveljournal.app.ui.glass.LiquidTitle("我的行程", "共 4 段 · 约 3,240 公里")
+                Spacer(Modifier.weight(1f))
+                cn.traveljournal.app.ui.glass.GlassIconButton(
+                    Icons.Default.Search, null, size = 38.dp
+                ) {}
+                Spacer(Modifier.width(8.dp))
+                cn.traveljournal.app.ui.glass.GlassIconButton(
+                    Icons.Default.Share, null, size = 38.dp
+                ) {}
+            }
+            cn.traveljournal.app.ui.TicketBoxEntry(
+                count = 3,
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 2.dp)
+            ) {}
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                cn.traveljournal.app.ui.glass.GlassTag("全部", true) {}
+                cn.traveljournal.app.ui.glass.GlassTag("待检票 2", false) {}
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                cn.traveljournal.app.ui.TripGlassCard(
+                    flight, pending = true, onClick = {}, onDelete = {}
+                )
+                cn.traveljournal.app.ui.TripGlassCard(
+                    train.copy(date = "2026-12-02"), collectedNo = "670215",
+                    onClick = {}, onDelete = {}
+                )
+            }
+        }
+    }
+
+    /** 分享面板：背后压着一整屏卡片，浮窗必须是实心的，否则两层字叠在一起 */
+    @Test
+    fun shareSheetBoard() = board(dark = false) {
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 70.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                repeat(5) { i ->
+                    cn.traveljournal.app.ui.TripGlassCard(
+                        if (i % 2 == 0) flight.copy(id = "s$i") else train.copy(id = "s$i"),
+                        onClick = {}, onDelete = {}
+                    )
+                }
+            }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
+            Box(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                ShareSheetCard(
+                    style = ShareStyle.OCEAN,
+                    onPickStyle = {}, preview = null, generating = false,
+                    onShare = {}, onDismiss = {}
                 )
             }
         }
