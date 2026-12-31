@@ -188,7 +188,7 @@ echo "sdk.dir=/your/path/to/android-sdk" > local.properties
 
 票号用的是 Java `String.hashCode`，在桌面端按 `Math.imul` 重写了一份，所以同一条行程在手机和电脑上显示的 `#216180` 一致。
 
-安装包在 [Releases](https://github.com/xiaomingtx2012/TravelJournal/releases) 里下载，`行程足迹-1.0.0-安装包.exe`，装到当前用户目录，不需要管理员权限。
+安装包在 [Releases](https://github.com/xiaomingtx2012/TravelJournal/releases) 里下载：`TravelJournal-Desktop-1.0.0-Setup.exe`（GitHub 会剥离中文资产名，装好后程序叫「行程足迹」），装到当前用户目录，不需要管理员权限。
 
 从源码构建（Linux / macOS / Windows 均可，**不需要 wine**）：
 
