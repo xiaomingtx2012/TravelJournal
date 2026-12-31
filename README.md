@@ -39,6 +39,7 @@
   <img src="docs/screenshots/ticket-torn.png" width="24%" alt="撕下副票">
   <img src="docs/screenshots/ticket-done.png" width="24%" alt="存根已撕下">
   <img src="docs/screenshots/ticket-box.png" width="24%" alt="集票箱">
+  <img src="docs/screenshots/form-recognize.png" width="24%" alt="图片识别乘坐信息">
 </p>
 
 <p align="left">
