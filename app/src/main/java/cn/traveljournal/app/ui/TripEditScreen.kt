@@ -1,9 +1,11 @@
 package cn.traveljournal.app.ui
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,11 +23,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +41,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import cn.traveljournal.app.data.ParsedTicket
+import cn.traveljournal.app.data.TicketOcr
+import cn.traveljournal.app.data.TicketParser
 import cn.traveljournal.app.data.TripRepository
 import cn.traveljournal.app.data.local.TripEntity
 import cn.traveljournal.app.data.remote.Place
@@ -89,6 +99,83 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
             uris.forEach { uri -> repo.addPhoto(currentId, uri).onFailure { failed++ } }
             if (failed > 0) Toast.makeText(ctx, s.photosLocalOnly, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    var recognizing by remember { mutableStateOf(false) }
+
+    fun matchStop(list: List<TrainStop>, text: String?): TrainStop? {
+        val q = text?.trim()?.removeSuffix("站")?.takeIf { it.isNotBlank() } ?: return null
+        return list.firstOrNull { it.n == q }
+            ?: list.firstOrNull { it.n.contains(q) || q.contains(it.n) }
+    }
+
+    suspend fun searchOne(q: String?, kind: String): Place? {
+        if (q.isNullOrBlank()) return null
+        return runCatching { repo.searchPlaces(q, kind).firstOrNull() }.getOrNull()
+    }
+
+    // 图片识别：端侧 OCR → 解析票面 → 回填表单（识别图同时存进本行程的照片）
+    suspend fun recognizeIntoForm(uri: Uri) {
+        recognizing = true
+        try {
+            repo.addPhoto(currentId, uri)
+            val text = TicketOcr.recognize(ctx, uri).getOrElse {
+                Toast.makeText(ctx, s.recognizeFailed, Toast.LENGTH_LONG).show()
+                return
+            }
+            val parsed: ParsedTicket = TicketParser.parse(text.lines) ?: run {
+                Toast.makeText(ctx, s.recognizeFailed, Toast.LENGTH_LONG).show()
+                return
+            }
+
+            type = parsed.type
+            number = parsed.number
+            parsed.date?.let { date = it }
+            parsed.departTime?.let { departTime = it }
+            parsed.arriveTime?.let { arriveTime = it }
+            if (!parsed.seat.isNullOrBlank() && note.isBlank()) note = parsed.seat
+
+            if (parsed.type == "flight") {
+                val r = runCatching { repo.lookup(parsed.number, date.trim(), "flight") }.getOrNull()
+                if (r != null && r.found && r.from != null && r.to != null) {
+                    from = r.from; to = r.to
+                    r.departTime?.takeIf { it.isNotBlank() }?.let { departTime = it }
+                    r.arriveTime?.takeIf { it.isNotBlank() }?.let { arriveTime = it }
+                    arriveOffset = r.arriveDayOffset ?: 0
+                    fromTerminal = r.fromTerminal.orEmpty()
+                    toTerminal = r.toTerminal.orEmpty()
+                } else {
+                    searchOne(parsed.fromText, "airport")?.let { from = it }
+                    searchOne(parsed.toText, "airport")?.let { to = it }
+                }
+            } else {
+                val resp = runCatching { repo.trainStops(parsed.number, date.trim()) }.getOrNull()
+                val stops = resp?.stops
+                if (resp?.found == true && !stops.isNullOrEmpty()) {
+                    matchStop(stops, parsed.fromText)?.let { st ->
+                        from = Place(st.n, st.c, st.t, st.code, st.lat, st.lng)
+                        st.depart?.takeIf { it.isNotBlank() }?.let { departTime = it }
+                    }
+                    matchStop(stops, parsed.toText)?.let { st ->
+                        to = Place(st.n, st.c, st.t, st.code, st.lat, st.lng)
+                        st.arrive?.takeIf { it.isNotBlank() }?.let { arriveTime = it }
+                    }
+                }
+                if (from == null) searchOne(parsed.fromText, "train")?.let { from = it }
+                if (to == null) searchOne(parsed.toText, "train")?.let { to = it }
+            }
+            val doneMsg = if (from != null && to != null) s.recognized(from!!.n, to!!.n)
+                else s.recognizeDone(parsed.number)
+            Toast.makeText(ctx, doneMsg, Toast.LENGTH_LONG).show()
+        } finally {
+            recognizing = false
+        }
+    }
+
+    val pickTicket = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) scope.launch { recognizeIntoForm(uri) }
     }
 
     LaunchedEffect(existing) {
@@ -158,6 +245,13 @@ fun TripEditScreen(repo: TripRepository, tripId: String?, onDone: () -> Unit) {
                 if (existing == null) s.recordJourney else s.editJourney,
                 s.lookupHint
             )
+            RecognizeTicketCard(busy = recognizing) {
+                if (!recognizing) {
+                    pickTicket.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+            }
             GlassCard(Modifier.fillMaxWidth(), shape = SquircleShape(30.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     // 类型切换
@@ -602,5 +696,82 @@ fun PlaceField(
                 )
             }
         }
+    }
+}
+
+/** 识图填单入口：选一张登机牌 / 车票截图，自动填好表单 */
+@Composable
+internal fun RecognizeTicketCard(busy: Boolean, onClick: () -> Unit) {
+    val s = LocalStrings.current
+    val tint = MaterialTheme.colorScheme.primary
+    GlassCard(
+        Modifier.fillMaxWidth(),
+        shape = SquircleShape(26.dp),
+        onClick = { if (!busy) onClick() }
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(46.dp).clip(SquircleShape(15.dp))
+                    .background(tint.copy(alpha = 0.13f)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = tint
+                    )
+                } else {
+                    RecognizeGlyph(tint, Modifier.size(24.dp))
+                }
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (busy) s.recognizeBusy else s.recognizeTitle,
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (busy) s.recognizePrivacy else s.recognizeSubtitle,
+                    fontSize = 11.5.sp, lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(0.5f)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(0.35f),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+/** 取景框 + 三行文字：表示「从图片里读出文字」 */
+@Composable
+private fun RecognizeGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val s = size.minDimension
+        val sw = s * 0.085f
+        val arm = s * 0.2f
+        val inset = sw / 2f + s * 0.02f
+        val l = inset
+        val t = inset
+        val r = s - inset
+        val b = s - inset
+        fun seg(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(color, Offset(x1, y1), Offset(x2, y2), strokeWidth = sw, cap = StrokeCap.Round)
+        }
+        // 四角取景框
+        seg(l, t + arm, l, t); seg(l, t, l + arm, t)
+        seg(r - arm, t, r, t); seg(r, t, r, t + arm)
+        seg(l, b - arm, l, b); seg(l, b, l + arm, b)
+        seg(r - arm, b, r, b); seg(r, b, r, b - arm)
+        // 中间三行「识别出来的文字」
+        seg(s * 0.29f, s * 0.38f, s * 0.71f, s * 0.38f)
+        seg(s * 0.29f, s * 0.50f, s * 0.58f, s * 0.50f)
+        seg(s * 0.29f, s * 0.62f, s * 0.71f, s * 0.62f)
     }
 }

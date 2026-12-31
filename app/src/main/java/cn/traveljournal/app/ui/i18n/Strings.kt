@@ -102,6 +102,13 @@ interface Strings {
     val recordJourney: String
     val editJourney: String
     val lookupHint: String
+    // 图片识别乘坐信息
+    val recognizeTitle: String
+    val recognizeSubtitle: String
+    val recognizeBusy: String
+    val recognizeFailed: String
+    val recognizePrivacy: String
+    fun recognizeDone(number: String): String
     val trainTag: String
     val flightTag: String
     val flightNo: String
@@ -341,6 +348,12 @@ object ZhStrings : Strings {
     override val recordJourney = "记录一段旅程"
     override val editJourney = "修改行程"
     override val lookupHint = "输入航班号/车次可联网自动识别"
+    override val recognizeTitle = "识别登机牌 / 车票"
+    override val recognizeSubtitle = "选张截图，自动填好车次、日期和起终点"
+    override val recognizeBusy = "正在识别…"
+    override val recognizeFailed = "没认出车次或航班，换一张更清晰的票面截图试试"
+    override val recognizePrivacy = "文字识别在本机完成，图片不会上传"
+    override fun recognizeDone(number: String) = "已识别 $number，请核对后保存"
     override val trainTag = "🚄  火车"
     override val flightTag = "✈️  航班"
     override val flightNo = "航班号"
@@ -604,6 +617,12 @@ object EnStrings : Strings {
     override val recordJourney = "Log a journey"
     override val editJourney = "Edit this journey"
     override val lookupHint = "Enter a flight or train number to fill it in automatically"
+    override val recognizeTitle = "Read a ticket photo"
+    override val recognizeSubtitle = "Pick a screenshot or photo — number, date and route fill in automatically"
+    override val recognizeBusy = "Reading…"
+    override val recognizeFailed = "Couldn't find a train or flight number — try a clearer ticket screenshot"
+    override val recognizePrivacy = "Text recognition runs on this device; nothing is uploaded"
+    override fun recognizeDone(number: String) = "Found $number — check the fields before saving"
     override val trainTag = "🚄  Train"
     override val flightTag = "✈️  Flight"
     override val flightNo = "Flight number"

@@ -197,6 +197,31 @@ class UIScreenshotTest {
     }
 
     @Test
+    fun formRecognizeBoard() {
+        paparazzi.snapshot {
+            AppTheme {
+                val s = cn.traveljournal.app.ui.i18n.ZhStrings
+                Box(Modifier.fillMaxSize()) {
+                    AuroraBackground()
+                    Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GlassIconButton(Icons.Default.Share, "返回") {}
+                            Spacer(Modifier.width(12.dp))
+                            Text("新行程", fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Spacer(Modifier.weight(1f))
+                            GlassButton("保存", onClick = {}, accent = true)
+                        }
+                        LiquidTitle(s.recordJourney, s.lookupHint)
+                        RecognizeTicketCard(busy = false) {}
+                        RecognizeTicketCard(busy = true) {}
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun formExtrasBoard() {
         paparazzi.snapshot {
             AppTheme {

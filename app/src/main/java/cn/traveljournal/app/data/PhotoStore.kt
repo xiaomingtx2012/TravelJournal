@@ -56,6 +56,10 @@ object PhotoStore {
         BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
     }.getOrNull()
 
+    /** 票面识别用：把相册里的图片解码成 Bitmap（最长边限制），不落盘 */
+    fun decodeUri(context: Context, uri: Uri, maxSide: Int = 2048): Bitmap? =
+        decode(context, uri, maxSide)
+
     private fun decode(context: Context, uri: Uri, maxSide: Int): Bitmap? {
         val resolver = context.contentResolver
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

@@ -13,8 +13,8 @@ android {
         applicationId = "cn.traveljournal.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 16
-        versionName = "2.2.1"
+        versionCode = 17
+        versionName = "2.3.0"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "API_BASE_URL", "\"https://ae1a0372a36fcd67f.app.workbuddy.host/\"")
         buildConfigField("String", "API_SHARE_CODE", "\"ONCXMEJQE2\"")
@@ -59,6 +59,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // OpenStreetMap 地图（免 Key）
     implementation("org.osmdroid:osmdroid-android:6.1.18")
+    // 端侧文字识别（内置中文模型，离线可用，不走网络）
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
