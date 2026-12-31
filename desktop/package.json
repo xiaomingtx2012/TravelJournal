@@ -1,0 +1,52 @@
+{
+  "name": "travel-journal-desktop",
+  "productName": "行程足迹",
+  "version": "1.0.0",
+  "description": "行程足迹 · Windows 桌面版",
+  "main": "src/main.js",
+  "author": "xiaomingtx2012",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "bash tools/build-win.sh"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8",
+    "resedit": "^3.1.1"
+  },
+  "build": {
+    "appId": "cn.traveljournal.desktop",
+    "productName": "行程足迹",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "行程足迹",
+      "artifactName": "行程足迹-${version}-安装包.${ext}"
+    },
+    "portable": {
+      "artifactName": "行程足迹-${version}-便携版.${ext}"
+    }
+  }
+}

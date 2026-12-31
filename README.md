@@ -6,7 +6,7 @@
 
 > 把每一次出发，都收进一张地图。
 
-一款记录航班与火车行程的 Android 应用。输入航班号或车次即可联网自动识别航线，所有旅程在真实地图上连成你的足迹。
+一款记录航班与火车行程的应用，有 **Android 手机版**和 **Windows 桌面版**两端。输入航班号或车次即可联网自动识别航线，所有旅程在真实地图上连成你的足迹。
 
 <p align="left">
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?logo=kotlin&logoColor=white">
@@ -110,6 +110,7 @@
 | 地图 | 高德瓦片（境内）+ Esri（境外），osmdroid 6.1.18 渲染，免 API Key |
 | 导航 | navigation-compose |
 | UI 快照测试 | Paparazzi 1.3.4 |
+| 桌面版 | Electron 33（原生 ES 模块，无框架）+ electron-builder |
 
 工程结构：
 
@@ -171,6 +172,34 @@ echo "sdk.dir=/your/path/to/android-sdk" > local.properties
 ```
 
 用 Android Studio 打开：`File → Open` 选择项目根目录，等待 Gradle Sync 完成后直接运行。
+
+## 桌面版（Windows）
+
+<p align="left">
+  <img src="docs/screenshots/desktop-list.png" width="72%" alt="桌面版行程列表">
+</p>
+
+功能和手机版对齐：列表（按月分组、搜索、全部 / 待检票 / 集票箱）、新增编辑、检票撕票、集票箱、概览统计、分享海报（四套配色 1080×1440）、备份导入导出、中英切换、深浅色。
+
+两端数据互通两条路：
+
+- **备份文件**：手机「设置 → 数据 → 导出备份」得到 `traveljournal-*.json`，电脑端「设置 → 数据 → 导入备份」，反向同理
+- **WebDAV 自动同步**：两边填同一个坚果云 / Nextcloud 账号，按行程 `id` 合并、`updatedAt` 新的胜出，各自独有的行程都不会丢
+
+票号用的是 Java `String.hashCode`，在桌面端按 `Math.imul` 重写了一份，所以同一条行程在手机和电脑上显示的 `#216180` 一致。
+
+安装包在 [Releases](https://github.com/xiaomingtx2012/TravelJournal/releases) 里下载，`行程足迹-1.0.0-安装包.exe`，装到当前用户目录，不需要管理员权限。
+
+从源码构建（Linux / macOS / Windows 均可，**不需要 wine**）：
+
+```bash
+cd desktop
+npm install
+npm start          # 开发运行
+npm run dist:win   # 打 Windows 安装包，产物在 desktop/dist/
+```
+
+`dist:win` 走 `tools/build-win.sh` 四步：生成图标 → `electron-builder --dir` 出 `win-unpacked` → `tools/patch_exe.mjs`（resedit）把图标与版本信息写进 exe → Linux 版 `makensis` 编译 NSIS 安装包。细节见 [`desktop/README.md`](desktop/README.md)。
 
 ## 后端服务
 
